@@ -1,0 +1,966 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0B1F4B">
+<title>Studocu Downloader 2027 — Tải tài liệu PDF/Word gốc, nạp ví tự động</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+    --navy: #0B1F4B;
+    --navy-2: #16306B;
+    --blue: #0061F2;
+    --blue-hover: #0050CC;
+    --blue-soft: #E8F0FE;
+    --bg: #F5F8FE;
+    --card: #FFFFFF;
+    --line: #E1E8F5;
+    --line-strong: #CBD7EE;
+    --text: #0B1F4B;
+    --muted: #5C6E94;
+    --green: #0E9F6E;
+    --green-soft: #E4F7EF;
+    --red: #D92D4A;
+    --red-soft: #FDEAEE;
+    --cake: linear-gradient(135deg, #FF4F9A 0%, #8B5CF6 100%);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --shadow-sm: 0 1px 2px rgba(11,31,75,.06), 0 1px 3px rgba(11,31,75,.04);
+    --shadow-md: 0 8px 24px rgba(11,31,75,.08);
+    --shadow-lg: 0 24px 60px rgba(11,31,75,.14);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, .brand-name, .display { font-family: 'Outfit', 'Inter', system-ui, sans-serif; letter-spacing: -0.02em; }
+.hidden { display: none !important; }
+button { font-family: inherit; }
+
+/* ============ NAVBAR ============ */
+.navbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(255,255,255,.88);
+    backdrop-filter: saturate(160%) blur(12px);
+    -webkit-backdrop-filter: saturate(160%) blur(12px);
+    border-bottom: 1px solid var(--line);
+}
+.navbar-inner {
+    max-width: 1120px; margin: 0 auto; padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.brand-name { font-size: 20px; font-weight: 800; color: var(--navy); line-height: 1; }
+.brand-name b { color: var(--blue); font-weight: 800; }
+.year-chip {
+    font-family: 'Outfit', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    color: #fff; background: linear-gradient(135deg, var(--blue), #5B8DEF);
+    padding: 3px 8px; border-radius: 999px; margin-left: 2px; transform: translateY(-1px);
+}
+.nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--navy);
+    font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 10px; cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible, .search-input:focus-visible, input:focus-visible { outline: none; }
+.btn:focus-visible { box-shadow: 0 0 0 3px rgba(0,97,242,.28); }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-danger-soft { color: var(--red); }
+.btn[disabled] { opacity: .6; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+    .btn:hover { border-color: var(--blue); color: var(--blue); }
+    .btn-primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); color: #fff; }
+    .btn-ghost:hover { background: var(--blue-soft); border-color: transparent; }
+}
+.wallet-pill {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    background: var(--green-soft); color: #067A55; border: 1px solid #BFE9D8;
+    padding: 7px 8px 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    transition: transform 160ms var(--ease-out);
+}
+.wallet-pill:active { transform: scale(0.97); }
+.wallet-pill .plus { background: var(--green); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+
+/* ============ LAYOUT ============ */
+.main-wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 20px 56px; flex: 1; }
+section:not(.hidden) { animation: viewIn 240ms var(--ease-out) both; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
+
+/* ============ HERO ============ */
+.hero {
+    position: relative; text-align: center; padding: 64px 0 36px; max-width: 800px; margin: 0 auto;
+}
+.hero::before {
+    content: ""; position: absolute; inset: -40px -20vw auto; height: 420px; z-index: -1;
+    background:
+      radial-gradient(520px 260px at 20% 30%, rgba(0,97,242,.12), transparent 70%),
+      radial-gradient(480px 240px at 82% 20%, rgba(91,141,239,.14), transparent 70%);
+    pointer-events: none;
+}
+.hero-badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+    background: #fff; border: 1px solid var(--line); border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; color: var(--muted); box-shadow: var(--shadow-sm);
+}
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); position: relative; }
+.live-dot::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--green);
+    animation: ping 1.8s var(--ease-out) infinite;
+}
+@keyframes ping { from { transform: scale(1); opacity: .5; } to { transform: scale(2.6); opacity: 0; } }
+.hero-title {
+    font-size: clamp(34px, 6vw, 58px); font-weight: 800; line-height: 1.04; margin: 20px 0 14px; color: var(--navy);
+}
+.hero-title .accent { color: var(--blue); display: inline-block; }
+.hero-sub { color: var(--muted); font-size: 16.5px; line-height: 1.6; margin: 0 auto 30px; max-width: 600px; }
+
+.search-bar {
+    display: flex; align-items: center; gap: 8px; background: #fff;
+    border: 2px solid var(--line-strong); border-radius: 18px; padding: 8px 8px 8px 18px;
+    box-shadow: var(--shadow-md);
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.search-bar:focus-within { border-color: var(--blue); box-shadow: 0 0 0 5px rgba(0,97,242,.14), var(--shadow-md); }
+.search-icon { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.search-input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    font: 500 16px 'Inter', sans-serif; color: var(--navy); padding: 13px 4px;
+}
+.search-input::placeholder { color: #8FA0C2; }
+.search-btn {
+    border: 0; border-radius: 12px; background: var(--blue); color: #fff; cursor: pointer;
+    font: 700 15.5px 'Outfit', 'Inter', sans-serif; padding: 15px 26px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.search-btn:active { transform: scale(0.97); }
+.search-btn svg { width: 18px; height: 18px; transition: transform 200ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+    .search-btn:hover { background: var(--blue-hover); }
+    .search-btn:hover svg { transform: translateY(2px); }
+}
+.search-btn[disabled] { background: #9DB2D6; cursor: progress; }
+.search-btn .spin {
+    width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff;
+    animation: spin 600ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+    .hero { padding-top: 40px; }
+    .search-bar { flex-direction: column; align-items: stretch; padding: 12px; gap: 8px; }
+    .search-icon { display: none; }
+    .search-input { padding: 10px 6px; }
+    .search-btn { justify-content: center; }
+}
+
+.trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin-top: 22px; }
+.trust span {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--navy-2);
+    background: #fff; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px;
+}
+.trust svg { width: 15px; height: 15px; color: var(--blue); }
+
+/* entrance: one group, non-uniform stagger */
+.hero > * { animation: rise 520ms var(--ease-out) both; }
+.hero > :nth-child(1) { animation-delay: 0ms; }
+.hero > :nth-child(2) { animation-delay: 60ms; }
+.hero > :nth-child(3) { animation-delay: 130ms; }
+.hero > :nth-child(4) { animation-delay: 210ms; }
+.hero > :nth-child(5) { animation-delay: 270ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* steps */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 8px; }
+.step {
+    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-sm);
+}
+.step-num {
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--blue-soft); color: var(--blue); font: 800 15px 'Outfit', sans-serif; margin-bottom: 12px;
+}
+.step h3 { margin: 0 0 6px; font-size: 16.5px; }
+.step p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.55; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+
+/* ============ CARDS / FORMS ============ */
+.card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px;
+    box-shadow: var(--shadow-md); margin-bottom: 20px;
+}
+.card h2 { font-size: 21px; margin: 0 0 6px; }
+.card h3 { font-size: 17px; margin: 0 0 12px; }
+.muted { color: var(--muted); }
+label { display: block; margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--navy-2); }
+input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], textarea {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line-strong);
+    background: #fff; color: var(--navy); font: 500 14.5px 'Inter', sans-serif; outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+input::placeholder, textarea::placeholder { color: #98A8C8; }
+input:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,97,242,.14); }
+input[readonly] { background: var(--bg); }
+textarea { font-family: Consolas, monospace; font-size: 12.5px; resize: vertical; }
+.btn-full {
+    width: 100%; margin-top: 22px; padding: 14px 18px; border: 0; border-radius: 12px; background: var(--blue); color: #fff;
+    font: 700 15.5px 'Outfit', 'Inter', sans-serif; cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.btn-full:active { transform: scale(0.98); }
+.btn-full.green { background: var(--green); }
+.btn-full.navy { background: var(--navy); }
+.btn-full.cake { background: var(--cake); }
+@media (hover: hover) and (pointer: fine) {
+    .btn-full:hover { background: var(--blue-hover); }
+    .btn-full.green:hover { background: #0B8A60; }
+    .btn-full.navy:hover { background: var(--navy-2); }
+    .btn-full.cake:hover { background: var(--cake); filter: brightness(.95); }
+}
+
+.alert-box {
+    margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 13.8px; line-height: 1.55; display: none;
+    animation: viewIn 200ms var(--ease-out) both;
+}
+.alert-error { background: var(--red-soft); border: 1px solid #F6C3CD; color: #A61B34; }
+.alert-success { background: var(--green-soft); border: 1px solid #BFE9D8; color: #067A55; }
+
+/* ============ AUTH ============ */
+.auth-wrapper { max-width: 460px; margin: 40px auto 20px; padding: 28px; }
+.auth-tabs {
+    position: relative; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 22px;
+}
+.auth-tabs::before {
+    content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3);
+    background: #fff; border-radius: 10px; box-shadow: var(--shadow-sm);
+    transform: translateX(calc(var(--i, 0) * 100%));
+    transition: transform 260ms var(--ease-in-out), opacity 160ms ease;
+}
+.auth-tabs[data-i="-1"]::before { opacity: 0; }
+.auth-tab-btn {
+    position: relative; z-index: 1; border: 0; background: transparent; padding: 10px 6px; border-radius: 10px;
+    font: 700 13.5px 'Inter', sans-serif; color: var(--muted); cursor: pointer; transition: color 200ms ease;
+}
+.auth-tab-btn.active { color: var(--blue); }
+.pending-link {
+    background: var(--blue-soft); border: 1px solid #C5D9FB; color: var(--navy-2);
+    padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; margin-bottom: 16px;
+}
+.pending-link code { display: block; word-break: break-all; margin-top: 4px; color: var(--blue); font-size: 12px; }
+.link-btn { background: none; border: 0; color: var(--blue); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0; }
+.link-btn:hover { text-decoration: underline; }
+
+/* ============ RESULT ============ */
+.result-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.charge-badge {
+    background: var(--green-soft); border: 1px solid #BFE9D8; color: #067A55; padding: 8px 14px;
+    border-radius: 12px; font-size: 13px; font-weight: 700;
+}
+.dl-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.dl-btn {
+    flex: 1; min-width: 190px; padding: 14px 18px; border-radius: 12px; text-decoration: none; text-align: center;
+    font: 700 14.5px 'Outfit', 'Inter', sans-serif; color: #fff; background: var(--blue);
+    transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.dl-btn:active { transform: scale(0.97); }
+.dl-btn.primary { background: var(--green); }
+.dl-btn.light { background: #fff; color: var(--navy); border: 1.5px solid var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .dl-btn:hover { filter: brightness(.94); } }
+.preview-frame { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #fff; margin-top: 16px; }
+
+/* ============ WALLET ============ */
+.grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start; margin-top: 36px; }
+@media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; margin-top: 24px; } }
+.cake-badge { background: var(--cake); color: #fff; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.qr-frame { background: #fff; padding: 14px; border: 1px solid var(--line); border-radius: 16px; max-width: 270px; margin: 0 auto; }
+.qr-frame img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.copy-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--line); padding: 11px 14px; border-radius: 12px; margin-bottom: 10px;
+}
+.copy-row.hot { background: #FFF1F7; border-color: #FFC3DD; }
+.copy-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.copy-val { font-weight: 700; color: var(--navy); font-size: 15px; margin-top: 2px; word-break: break-all; }
+.copy-btn {
+    flex: none; background: #fff; border: 1px solid var(--line-strong); color: var(--navy); padding: 6px 12px;
+    border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease;
+}
+.copy-btn:active { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) { .copy-btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); } }
+.balance-big { font: 800 38px 'Outfit', sans-serif; color: var(--green); margin-top: 2px; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tbl-scroll { overflow-x: auto; max-height: 240px; }
+
+/* ============ TOAST ============ */
+#toastHost { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast {
+    background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 13.8px; font-weight: 600;
+    box-shadow: var(--shadow-lg); max-width: 92vw;
+    opacity: 0; transform: translateY(12px) scale(.97);
+    transition: opacity 260ms ease, transform 260ms var(--ease-out);
+}
+.toast.in { opacity: 1; transform: none; }
+.toast.out { opacity: 0; transform: translateY(12px) scale(.97); transition-duration: 180ms; }
+
+.footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 22px 16px 30px; border-top: 1px solid var(--line); background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+    .live-dot::after { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="navbar-inner">
+    <div class="brand" onclick="switchView('home')">
+      <svg viewBox="0 0 48 48" fill="none" stroke="#0B1F4B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M30 7H17a8 8 0 0 0-8 8v17a8 8 0 0 0 8 8"/>
+        <rect x="17" y="12" width="21" height="29" rx="4"/>
+        <path d="M27.5 19v12M22.5 26.5l5 5 5-5" stroke="#0061F2"/>
+      </svg>
+      <div class="brand-name">Studocu <b>Downloader</b> <span class="year-chip">2027</span></div>
+    </div>
+
+    <div class="nav-right" id="navGuest">
+      <button class="btn btn-ghost" onclick="openAuthTab('login')">Đăng nhập</button>
+      <button class="btn btn-primary" onclick="openAuthTab('register')">Đăng ký</button>
+    </div>
+
+    <div class="nav-right hidden" id="navUser">
+      <div class="wallet-pill" onclick="switchView('wallet')" title="Nạp thêm qua Cake Bank">
+        <span>Ví</span><span id="navBalanceText">0đ</span><span class="plus">+ Nạp</span>
+      </div>
+      <button class="btn btn-ghost" onclick="switchView('home')">Tải tài liệu</button>
+      <button class="btn btn-ghost" onclick="switchView('wallet')">Ví Cake</button>
+      <button class="btn hidden" id="navAdminBtn" onclick="switchView('admin')">Admin</button>
+      <button class="btn btn-ghost btn-danger-soft" onclick="logoutUser()">Thoát (<span id="navUsername"></span>)</button>
+    </div>
+  </div>
+</header>
+
+<main class="main-wrap">
+
+  <!-- ================= HOME ================= -->
+  <section id="viewHome">
+    <div class="hero">
+      <div class="hero-badge"><span class="live-dot"></span><span>Hệ thống hoạt động 24/7 · Giữ nguyên font &amp; bố cục gốc</span></div>
+      <h1 class="hero-title">Studocu <span class="accent">Downloader</span><br>2027</h1>
+      <p class="hero-sub">Dán link tài liệu Studocu để tải về bản <b>PDF</b> hoặc <b>Word</b> nét 100%, không mờ. Nạp ví tự động qua ngân hàng Cake, chỉ trả phí cho tài liệu bạn tải.</p>
+
+      <div class="search-bar">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+        <input id="heroDocUrl" class="search-input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="Dán link tài liệu Studocu tại đây…"
+               onpaste="handleHeroPaste()" onkeydown="if(event.key==='Enter') handleHeroSubmit()" />
+        <button id="heroSubmitBtn" class="search-btn" onclick="handleHeroSubmit()">
+          <span id="heroSubmitLabel">Tải tài liệu</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>
+        </button>
+      </div>
+
+      <div id="heroStatusBox" class="alert-box" style="text-align:left;"></div>
+
+      <div class="trust">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>PDF &amp; Word gốc</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Không bị mờ trang</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Lỗi thì không trừ tiền</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Tải lại miễn phí</span>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><h3>Dán link</h3><p>Copy đường dẫn tài liệu trên studocu.vn hoặc studocu.com rồi dán vào thanh phía trên.</p></div>
+      <div class="step"><div class="step-num">2</div><h3>Đăng ký &amp; nạp ví</h3><p>Tạo tài khoản, quét mã VietQR Cake. Số dư được cộng tự động trong khoảng một phút.</p></div>
+      <div class="step"><div class="step-num">3</div><h3>Tải file</h3><p>Xem trước toàn bộ trang rồi tải về PDF hoặc Word. Tài liệu đã mua tải lại không mất phí.</p></div>
+    </div>
+
+    <div id="resultCard" class="card hidden" style="margin-top:22px;">
+      <div class="result-head">
+        <div>
+          <h2 id="resDocTitle" style="color:var(--blue);">Tên tài liệu</h2>
+          <div id="resDocMeta" class="muted" style="font-size:13.5px;margin-top:6px;"></div>
+        </div>
+        <div id="resChargeBadge" class="charge-badge"></div>
+      </div>
+      <div class="dl-actions">
+        <a id="btnDlAuto" class="dl-btn primary" href="#" download>Tải định dạng gốc</a>
+        <a id="btnDlPdf" class="dl-btn" href="#" download>Tải PDF (.pdf)</a>
+        <a id="btnDlDocx" class="dl-btn light" href="#" download>Tải Word (.docx)</a>
+      </div>
+      <iframe id="resPreviewFrame" class="preview-frame" title="Xem trước tài liệu"></iframe>
+    </div>
+  </section>
+
+  <!-- ================= AUTH ================= -->
+  <section id="viewAuth" class="hidden">
+    <div class="card auth-wrapper">
+      <div class="auth-tabs" id="authTabs" data-i="0" style="--i:0">
+        <button id="tabBtnRegister" class="auth-tab-btn active" onclick="openAuthTab('register')">Đăng ký</button>
+        <button id="tabBtnLogin" class="auth-tab-btn" onclick="openAuthTab('login')">Đăng nhập</button>
+        <button id="tabBtnForgot" class="auth-tab-btn" onclick="openAuthTab('forgot')">Quên mật khẩu</button>
+      </div>
+
+      <div id="pendingLinkBanner" class="pending-link hidden">
+        <b>Đã giữ link tài liệu của bạn.</b> Hoàn tất đăng ký hoặc đăng nhập để tải ngay:
+        <code id="pendingLinkText"></code>
+      </div>
+
+      <div id="formRegister">
+        <h2>Tạo tài khoản &amp; ví</h2>
+        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Mỗi tài khoản có một mã nạp riêng để nạp tiền và tải tài liệu tự động.</p>
+        <label>Email (nhận link khi quên mật khẩu)</label>
+        <input id="regEmail" type="email" placeholder="sinhvien@gmail.com" autocomplete="email" />
+        <label>Tên đăng nhập</label>
+        <input id="regUsername" type="text" placeholder="nguyenvana" autocomplete="username" />
+        <label>Mật khẩu (tối thiểu 6 ký tự)</label>
+        <input id="regPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
+        <label>Xác nhận mật khẩu</label>
+        <input id="regConfirmPassword" type="password" placeholder="Nhập lại mật khẩu" autocomplete="new-password" onkeydown="if(event.key==='Enter') submitRegister()" />
+        <button class="btn-full" onclick="submitRegister()">Đăng ký tài khoản</button>
+        <div id="regAlert" class="alert-box"></div>
+      </div>
+
+      <div id="formLogin" class="hidden">
+        <h2>Đăng nhập</h2>
+        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Dùng email hoặc tên đăng nhập của bạn.</p>
+        <label>Email hoặc Username</label>
+        <input id="loginIdentifier" type="text" placeholder="Nhập email hoặc username" autocomplete="username" />
+        <label>Mật khẩu</label>
+        <input id="loginPassword" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" />
+        <div style="text-align:right;margin-top:10px;"><button class="link-btn" onclick="openAuthTab('forgot')">Quên mật khẩu?</button></div>
+        <button class="btn-full" onclick="submitLogin()">Đăng nhập</button>
+        <div id="loginAlert" class="alert-box"></div>
+      </div>
+
+      <div id="formForgot" class="hidden">
+        <h2>Khôi phục mật khẩu</h2>
+        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Nhập email đã đăng ký, chúng tôi sẽ gửi link đặt lại mật khẩu về hộp thư của bạn.</p>
+        <label>Email tài khoản</label>
+        <input id="forgotEmail" type="email" placeholder="sinhvien@gmail.com" autocomplete="email" onkeydown="if(event.key==='Enter') submitForgot()" />
+        <button class="btn-full" onclick="submitForgot()">Gửi link đổi mật khẩu</button>
+        <div id="forgotAlert" class="alert-box"></div>
+      </div>
+
+      <div id="formResetToken" class="hidden">
+        <h2 style="color:var(--blue);">Tạo mật khẩu mới</h2>
+        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Nhập mật khẩu mới cho tài khoản của bạn.</p>
+        <input id="resetTokenValue" type="hidden" />
+        <label>Mật khẩu mới</label>
+        <input id="resetNewPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
+        <label>Xác nhận mật khẩu mới</label>
+        <input id="resetConfirmPassword" type="password" placeholder="••••••••" autocomplete="new-password" onkeydown="if(event.key==='Enter') submitResetPassword()" />
+        <button class="btn-full" onclick="submitResetPassword()">Lưu mật khẩu mới</button>
+        <div id="resetAlert" class="alert-box"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= WALLET ================= -->
+  <section id="viewWallet" class="hidden">
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;">
+          <h2 style="margin:0;font-size:19px;">Nạp ví qua Cake</h2>
+          <span class="cake-badge">Cake by VPBank</span>
+        </div>
+        <p class="muted" style="font-size:13.5px;margin-top:0;line-height:1.55;">Quét mã VietQR bằng app ngân hàng bất kỳ. Số dư được cộng tự động sau khoảng <b>30–60 giây</b>.</p>
+        <div class="qr-frame"><img id="cakeQrImage" src="" alt="Mã QR nạp ví Cake" /></div>
+        <div style="margin-top:18px;">
+          <div class="copy-row"><div><div class="copy-label">Ngân hàng</div><div class="copy-val" id="bankNameDisplay">CAKE by VPBank</div></div></div>
+          <div class="copy-row"><div><div class="copy-label">Số tài khoản</div><div class="copy-val" id="bankAccNoDisplay">---</div></div><button class="copy-btn" onclick="copyText('bankAccNoDisplay')">Sao chép</button></div>
+          <div class="copy-row"><div><div class="copy-label">Chủ tài khoản</div><div class="copy-val" id="bankAccNameDisplay">---</div></div></div>
+          <div class="copy-row hot"><div><div class="copy-label" style="color:#D6286F;">NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC ĐÚNG)</div><div class="copy-val" id="bankDepositCodeDisplay" style="font-size:19px;letter-spacing:.04em;color:#D6286F;">SDU1001</div></div><button class="copy-btn" onclick="copyText('bankDepositCodeDisplay')">Copy mã</button></div>
+        </div>
+        <button class="btn-full cake" onclick="refreshUserProfile(true)">Tôi đã chuyển khoản — kiểm tra số dư</button>
+      </div>
+
+      <div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+            <div>
+              <div class="muted" style="font-size:13px;font-weight:600;">Số dư khả dụng</div>
+              <div id="walletBigBalance" class="balance-big">0đ</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="muted" style="font-size:12.5px;">Phí mỗi tài liệu</div>
+              <div id="walletPricePerDoc" style="font:700 17px 'Outfit',sans-serif;color:var(--blue);">5.000đ / tài liệu</div>
+              <div class="muted" style="font-size:11.5px;margin-top:2px;">Tải lại tài liệu đã mua: miễn phí</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Biến động số dư</h3>
+          <div class="tbl-scroll"><table>
+            <thead><tr><th>Thời gian</th><th>Nội dung</th><th>Số tiền</th><th>Số dư</th></tr></thead>
+            <tbody id="txTableBody"><tr><td colspan="4" class="muted" style="text-align:center;">Chưa có giao dịch nào</td></tr></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <h3>Tài liệu đã mở khóa (tải lại miễn phí)</h3>
+          <div class="tbl-scroll"><table>
+            <thead><tr><th>Tài liệu</th><th>Định dạng</th><th>Tải lại</th></tr></thead>
+            <tbody id="dlTableBody"><tr><td colspan="3" class="muted" style="text-align:center;">Bạn chưa tải tài liệu nào</td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ADMIN ================= -->
+  <section id="viewAdmin" class="hidden">
+    <div class="grid-2">
+      <div class="card">
+        <h2>1. Ngân hàng Cake &amp; giá tải</h2>
+        <p class="muted" style="font-size:13.5px;margin-top:0;">Thông tin này dùng để tạo mã VietQR nạp ví cho khách.</p>
+        <label>Mã BIN ngân hàng (Cake by VPBank: 546034)</label>
+        <input id="admBankBin" type="text" value="546034" />
+        <label>Tên hiển thị ngân hàng</label>
+        <input id="admBankName" type="text" value="CAKE by VPBank" />
+        <label>Số tài khoản Cake</label>
+        <input id="admAccNo" type="text" placeholder="09xxxxxxxx" />
+        <label>Tên chủ tài khoản (in hoa, không dấu)</label>
+        <input id="admAccName" type="text" placeholder="NGUYEN VAN A" />
+        <label>Giá mỗi lượt tải (VNĐ)</label>
+        <input id="admPriceVnd" type="number" value="5000" />
+        <label>URL Web App Google Apps Script (gửi mail quên mật khẩu)</label>
+        <input id="admGasMailerUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        <label>Webhook Secret (dán vào biến WEBHOOK_SECRET trong Apps Script)</label>
+        <input id="admWebhookSecret" type="text" readonly style="font-weight:700;color:var(--blue);" />
+        <button class="btn-full cake" onclick="saveAdminConfig()">Lưu cấu hình</button>
+        <div id="admConfigAlert" class="alert-box"></div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>2. Cộng tiền thủ công</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:0;">Cộng tiền cho khách hoặc tự nạp để thử luồng tải.</p>
+          <label>Mã nạp của khách (VD: SDU1001)</label>
+          <input id="admTopupCode" type="text" placeholder="SDU1001" />
+          <label>Số tiền (VNĐ)</label>
+          <input id="admTopupAmount" type="number" value="50000" />
+          <button class="btn-full green" onclick="submitAdminManualTopup()">Cộng tiền vào ví</button>
+          <div id="admTopupAlert" class="alert-box"></div>
+        </div>
+        <div class="card">
+          <h2>3. Cookie Pool Studocu</h2>
+          <label>Nhãn tài khoản</label>
+          <input id="admCookieLabel" type="text" placeholder="acc_premium_01" />
+          <label>Cookie JSON (Cookie-Editor) hoặc Header Cookie</label>
+          <textarea id="admCookieJson" rows="3" placeholder='[{"name":"sd_docs","value":"..."}]'></textarea>
+          <button class="btn-full navy" onclick="uploadCookiePoolAdmin()">Lưu vào Cookie Pool</button>
+          <div id="admCookieAlert" class="alert-box"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">Studocu Downloader 2027 · Thanh toán tự động qua Cake by VPBank</footer>
+<div id="toastHost" aria-live="polite"></div>
+
+<script>
+let currentUser = null;
+let csrfToken = "";
+let pendingDocUrl = sessionStorage.getItem("sdu_pending_url") || "";
+let isDownloading = false;
+let shownBalance = null;
+
+function formatVnd(n) { return Number(n || 0).toLocaleString("vi-VN") + "đ"; }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function showAlert(id, msg, isError = true) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = "block";
+    el.className = "alert-box " + (isError ? "alert-error" : "alert-success");
+    el.innerHTML = msg;
+}
+function hideAlert(id) { const el = document.getElementById(id); if (el) el.style.display = "none"; }
+
+function toast(msg) {
+    const host = document.getElementById("toastHost");
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = msg;
+    host.appendChild(t);
+    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("in")));
+    setTimeout(() => { t.classList.remove("in"); t.classList.add("out"); setTimeout(() => t.remove(), 220); }, 2600);
+}
+
+function switchView(name) {
+    ["viewHome", "viewAuth", "viewWallet", "viewAdmin"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    window.scrollTo({ top: 0 });
+    if (name === "home") document.getElementById("viewHome").classList.remove("hidden");
+    if (name === "auth") document.getElementById("viewAuth").classList.remove("hidden");
+    if (name === "wallet") {
+        if (!currentUser) { openAuthTab("register"); return; }
+        document.getElementById("viewWallet").classList.remove("hidden");
+        refreshUserProfile(false);
+    }
+    if (name === "admin") {
+        if (!currentUser || !currentUser.is_admin) return;
+        document.getElementById("viewAdmin").classList.remove("hidden");
+        loadAdminConfig();
+    }
+}
+
+function openAuthTab(tab) {
+    switchView("auth");
+    const idx = { register: 0, login: 1, forgot: 2, reset: -1 }[tab];
+    const tabs = document.getElementById("authTabs");
+    tabs.dataset.i = idx;
+    tabs.style.setProperty("--i", Math.max(idx, 0));
+    ["tabBtnRegister", "tabBtnLogin", "tabBtnForgot"].forEach((id, i) => document.getElementById(id).classList.toggle("active", i === idx));
+    ["formRegister", "formLogin", "formForgot", "formResetToken"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    document.getElementById({ register: "formRegister", login: "formLogin", forgot: "formForgot", reset: "formResetToken" }[tab]).classList.remove("hidden");
+
+    const banner = document.getElementById("pendingLinkBanner");
+    if (pendingDocUrl) {
+        banner.classList.remove("hidden");
+        document.getElementById("pendingLinkText").textContent = pendingDocUrl;
+    } else banner.classList.add("hidden");
+}
+
+/* ---------- Home: paste / submit -> register when logged out ---------- */
+function handleHeroPaste() {
+    setTimeout(() => {
+        const val = document.getElementById("heroDocUrl").value.trim();
+        if (!val) return;
+        if (!currentUser) {
+            pendingDocUrl = val;
+            sessionStorage.setItem("sdu_pending_url", val);
+            openAuthTab("register");
+        } else handleHeroSubmit();
+    }, 120);
+}
+
+function setHeroBusy(busy) {
+    const btn = document.getElementById("heroSubmitBtn");
+    btn.disabled = busy;
+    btn.innerHTML = busy
+        ? '<span class="spin"></span><span>Đang xử lý…</span>'
+        : '<span id="heroSubmitLabel">Tải tài liệu</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>';
+}
+
+async function handleHeroSubmit() {
+    const val = document.getElementById("heroDocUrl").value.trim();
+    if (!val) {
+        if (!currentUser) { openAuthTab("register"); return; }
+        showAlert("heroStatusBox", "Vui lòng dán đường dẫn tài liệu Studocu cần tải.", true);
+        return;
+    }
+    if (!currentUser) {
+        pendingDocUrl = val;
+        sessionStorage.setItem("sdu_pending_url", val);
+        openAuthTab("register");
+        return;
+    }
+    if (isDownloading) return;
+    isDownloading = true;
+    setHeroBusy(true);
+    document.getElementById("resultCard").classList.add("hidden");
+    showAlert("heroStatusBox", "Đang mở tài liệu, nạp toàn bộ trang và xuất PDF/Word. Việc này có thể mất vài chục giây…", false);
+
+    try {
+        const res = await fetch("/api/preview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ url: val, force_refresh: false })
+        });
+        const data = await res.json();
+        if (res.status === 402) {
+            showAlert("heroStatusBox", `<b>${esc(data.detail)}</b><br><button class="btn btn-primary" style="margin-top:10px;" onclick="switchView('wallet')">Nạp tiền ngay</button>`, true);
+            return;
+        }
+        if (!res.ok) throw new Error(data.detail || "Không thể tải tài liệu");
+
+        pendingDocUrl = "";
+        sessionStorage.removeItem("sdu_pending_url");
+
+        const fmt = data.detected_format === "docx" ? "Word (.docx)" : "PDF (.pdf)";
+        document.getElementById("resDocTitle").textContent = data.title;
+        document.getElementById("resDocMeta").innerHTML = `Số trang: <b>${esc(data.pages)}</b> · Định dạng gốc: <b style="color:var(--blue);">${fmt}</b>`;
+        document.getElementById("resChargeBadge").textContent = data.charged_vnd > 0
+            ? `Đã thanh toán −${formatVnd(data.charged_vnd)} · Còn ${formatVnd(data.balance_after_vnd)}`
+            : `Tải lại miễn phí · Số dư ${formatVnd(data.balance_after_vnd)}`;
+        const autoBtn = document.getElementById("btnDlAuto");
+        autoBtn.href = data.download_auto_url;
+        autoBtn.textContent = `Tải định dạng gốc (${fmt})`;
+        document.getElementById("btnDlPdf").href = data.download_pdf_url;
+        document.getElementById("btnDlDocx").href = data.download_docx_url;
+        document.getElementById("resPreviewFrame").src = data.preview_pdf_url;
+        const card = document.getElementById("resultCard");
+        card.classList.remove("hidden");
+        card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+        card.style.animation = "viewIn 300ms var(--ease-out) both";
+        showAlert("heroStatusBox", `Hoàn tất <b>${esc(data.pages)} trang</b>. Xem trước bên dưới hoặc bấm tải về.`, false);
+        await refreshUserProfile(false);
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+        showAlert("heroStatusBox", "Lỗi: " + esc(err.message), true);
+    } finally {
+        isDownloading = false;
+        setHeroBusy(false);
+    }
+}
+
+/* ---------- Auth ---------- */
+async function submitRegister() {
+    hideAlert("regAlert");
+    const body = {
+        email: document.getElementById("regEmail").value.trim(),
+        username: document.getElementById("regUsername").value.trim(),
+        password: document.getElementById("regPassword").value,
+        confirm_password: document.getElementById("regConfirmPassword").value
+    };
+    try {
+        const res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi đăng ký");
+        await refreshUserProfile(false);
+        afterAuthSuccess();
+    } catch (e) { showAlert("regAlert", esc(e.message), true); }
+}
+
+async function submitLogin() {
+    hideAlert("loginAlert");
+    const body = { identifier: document.getElementById("loginIdentifier").value.trim(), password: document.getElementById("loginPassword").value };
+    try {
+        const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi đăng nhập");
+        await refreshUserProfile(false);
+        afterAuthSuccess();
+    } catch (e) { showAlert("loginAlert", esc(e.message), true); }
+}
+
+function afterAuthSuccess() {
+    switchView("home");
+    if (pendingDocUrl) {
+        document.getElementById("heroDocUrl").value = pendingDocUrl;
+        handleHeroSubmit();
+    }
+}
+
+async function submitForgot() {
+    hideAlert("forgotAlert");
+    const email = document.getElementById("forgotEmail").value.trim();
+    if (!email) { showAlert("forgotAlert", "Vui lòng nhập email đã đăng ký.", true); return; }
+    try {
+        const res = await fetch("/api/auth/forgot-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Không thể gửi yêu cầu");
+        let msg = esc(data.message);
+        if (data.dev_reset_link) msg += `<br><br><a href="${esc(data.dev_reset_link)}" style="color:var(--blue);font-weight:700;">Mở trang đặt lại mật khẩu</a>`;
+        showAlert("forgotAlert", msg, false);
+    } catch (e) { showAlert("forgotAlert", esc(e.message), true); }
+}
+
+async function submitResetPassword() {
+    hideAlert("resetAlert");
+    const body = {
+        token: document.getElementById("resetTokenValue").value.trim(),
+        new_password: document.getElementById("resetNewPassword").value,
+        confirm_password: document.getElementById("resetConfirmPassword").value
+    };
+    try {
+        const res = await fetch("/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi đặt lại mật khẩu");
+        showAlert("resetAlert", esc(data.message), false);
+        window.history.replaceState({}, document.title, "/");
+        setTimeout(() => openAuthTab("login"), 1500);
+    } catch (e) { showAlert("resetAlert", esc(e.message), true); }
+}
+
+async function logoutUser() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    currentUser = null; csrfToken = ""; shownBalance = null;
+    document.getElementById("navGuest").classList.remove("hidden");
+    document.getElementById("navUser").classList.add("hidden");
+    document.getElementById("resultCard").classList.add("hidden");
+    switchView("home");
+}
+
+/* ---------- Wallet ---------- */
+function countTo(el, from, to) {
+    if (from === null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = formatVnd(to); return; }
+    const t0 = performance.now(), dur = 600;
+    (function tick(now) {
+        const p = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+        el.textContent = formatVnd(Math.round(from + (to - from) * e));
+        if (p < 1) requestAnimationFrame(tick);
+    })(t0);
+}
+
+async function refreshUserProfile(notify = false) {
+    try {
+        const res = await fetch("/api/auth/me");
+        if (!res.ok) {
+            currentUser = null;
+            document.getElementById("navGuest").classList.remove("hidden");
+            document.getElementById("navUser").classList.add("hidden");
+            return;
+        }
+        const data = await res.json();
+        const oldBalance = currentUser ? currentUser.balance_vnd : null;
+        currentUser = data.user;
+        csrfToken = data.csrf_token;
+
+        document.getElementById("navGuest").classList.add("hidden");
+        document.getElementById("navUser").classList.remove("hidden");
+        document.getElementById("navUsername").textContent = currentUser.username;
+        document.getElementById("navAdminBtn").classList.toggle("hidden", !currentUser.is_admin);
+        countTo(document.getElementById("navBalanceText"), shownBalance, currentUser.balance_vnd);
+        countTo(document.getElementById("walletBigBalance"), shownBalance, currentUser.balance_vnd);
+        shownBalance = currentUser.balance_vnd;
+
+        const pay = data.payment_config;
+        document.getElementById("cakeQrImage").src = pay.qr_url;
+        document.getElementById("bankNameDisplay").textContent = pay.bank_name;
+        document.getElementById("bankAccNoDisplay").textContent = pay.account_no;
+        document.getElementById("bankAccNameDisplay").textContent = pay.account_name;
+        document.getElementById("bankDepositCodeDisplay").textContent = pay.deposit_code;
+        document.getElementById("walletPricePerDoc").textContent = formatVnd(pay.download_price_vnd) + " / tài liệu";
+
+        const txBody = document.getElementById("txTableBody");
+        if (data.transactions && data.transactions.length) {
+            txBody.innerHTML = data.transactions.map(t => {
+                const plus = t.amount_vnd >= 0;
+                return `<tr><td class="muted" style="font-size:12px;">${esc(new Date(t.created_at * 1000).toLocaleString("vi-VN"))}</td>
+                  <td>${esc(t.description)}</td>
+                  <td style="color:${plus ? "var(--green)" : "var(--red)"};font-weight:700;">${plus ? "+" : ""}${formatVnd(t.amount_vnd)}</td>
+                  <td>${formatVnd(t.balance_after_vnd)}</td></tr>`;
+            }).join("");
+        }
+        const dlBody = document.getElementById("dlTableBody");
+        if (data.downloads && data.downloads.length) {
+            dlBody.innerHTML = data.downloads.map(d => `<tr>
+                <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(d.doc_title)}">${esc(d.doc_title)}</td>
+                <td><b style="color:var(--blue);">${esc(d.detected_format.toUpperCase())}</b> (${esc(d.pages)} tr)</td>
+                <td><a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=pdf" style="color:var(--green);font-weight:600;text-decoration:none;margin-right:10px;">PDF</a>
+                    <a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=docx" style="color:var(--blue);font-weight:600;text-decoration:none;">Word</a></td></tr>`).join("");
+        }
+
+        if (notify) {
+            if (oldBalance !== null && currentUser.balance_vnd > oldBalance)
+                toast("Đã nhận +" + formatVnd(currentUser.balance_vnd - oldBalance) + ". Số dư: " + formatVnd(currentUser.balance_vnd));
+            else toast("Số dư hiện tại: " + formatVnd(currentUser.balance_vnd) + ". Nếu vừa chuyển khoản, vui lòng chờ 30–60 giây.");
+        }
+    } catch (e) { console.error(e); }
+}
+
+/* ---------- Admin ---------- */
+async function loadAdminConfig() {
+    try {
+        const res = await fetch("/api/admin/config");
+        if (!res.ok) return;
+        const s = (await res.json()).settings;
+        document.getElementById("admBankBin").value = s.cake_bank_bin || "546034";
+        document.getElementById("admBankName").value = s.cake_bank_name || "CAKE by VPBank";
+        document.getElementById("admAccNo").value = s.cake_account_no || "";
+        document.getElementById("admAccName").value = s.cake_account_name || "";
+        document.getElementById("admPriceVnd").value = s.download_price_vnd || "5000";
+        document.getElementById("admGasMailerUrl").value = s.gas_mailer_url || "";
+        document.getElementById("admWebhookSecret").value = s.webhook_secret || "";
+        if (currentUser) document.getElementById("admTopupCode").value = currentUser.deposit_code;
+    } catch (e) {}
+}
+
+async function saveAdminConfig() {
+    hideAlert("admConfigAlert");
+    try {
+        const res = await fetch("/api/admin/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({
+                cake_bank_bin: document.getElementById("admBankBin").value,
+                cake_bank_name: document.getElementById("admBankName").value,
+                cake_account_no: document.getElementById("admAccNo").value,
+                cake_account_name: document.getElementById("admAccName").value,
+                download_price_vnd: parseInt(document.getElementById("admPriceVnd").value || "5000", 10),
+                gas_mailer_url: document.getElementById("admGasMailerUrl").value
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi lưu cấu hình");
+        showAlert("admConfigAlert", esc(data.message), false);
+        refreshUserProfile(false);
+    } catch (e) { showAlert("admConfigAlert", esc(e.message), true); }
+}
+
+async function submitAdminManualTopup() {
+    hideAlert("admTopupAlert");
+    try {
+        const res = await fetch("/api/admin/manual-topup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({
+                deposit_code: document.getElementById("admTopupCode").value.trim(),
+                amount_vnd: parseInt(document.getElementById("admTopupAmount").value || "0", 10),
+                note: "Admin cộng số dư trực tiếp"
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi cộng tiền");
+        showAlert("admTopupAlert", `Đã cộng <b>+${formatVnd(data.amount_vnd)}</b> cho <b>${esc(data.deposit_code)}</b>. Số dư mới: <b>${formatVnd(data.balance_after_vnd)}</b>`, false);
+        refreshUserProfile(false);
+    } catch (e) { showAlert("admTopupAlert", esc(e.message), true); }
+}
+
+async function uploadCookiePoolAdmin() {
+    hideAlert("admCookieAlert");
+    const account_label = document.getElementById("admCookieLabel").value.trim() || ("acc_" + Date.now());
+    const cookies_json = document.getElementById("admCookieJson").value.trim();
+    try {
+        const res = await fetch("/api/cookie-pool", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ account_label, cookies_json })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi lưu cookie");
+        showAlert("admCookieAlert", `Đã lưu <b>${esc(data.saved_file)}</b> (${esc(data.cookie_count)} cookies). Pool hiện có <b>${esc(data.total_pool_accounts)}</b> tài khoản.`, false);
+        document.getElementById("admCookieJson").value = "";
+    } catch (e) { showAlert("admCookieAlert", esc(e.message), true); }
+}
+
+function copyText(id) {
+    const txt = document.getElementById(id).innerText.trim();
+    navigator.clipboard.writeText(txt).then(() => toast("Đã sao chép: " + txt));
+}
+
+async function initApp() {
+    await refreshUserProfile(false);
+    const token = new URLSearchParams(window.location.search).get("reset_token");
+    if (token) {
+        document.getElementById("resetTokenValue").value = token;
+        openAuthTab("reset");
+    }
+    setInterval(() => { if (currentUser && !document.hidden) refreshUserProfile(false); }, 12000);
+}
+initApp();
+</script>
+</body>
+</html>

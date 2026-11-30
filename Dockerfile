@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt && playwright install chromiu
 
 COPY studocu_web_app.py /app/studocu_web_app.py
 COPY google_apps_script_cake.gs /app/google_apps_script_cake.gs
+COPY web /app/web
 
 RUN mkdir -p /app/cookie_pool /app/pdf_cache /app/data
 
