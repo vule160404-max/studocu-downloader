@@ -3,34 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0B1F4B">
-<title>Studocu Downloader 2027 — Tải tài liệu PDF/Word gốc, nạp ví tự động</title>
+<meta name="theme-color" content="#0A1931">
+<link rel="icon" type="image/png" href="/logo.png">
+<title>Studocu Downloader 2027 — Tải tài liệu PDF &amp; Word gốc rõ nét</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-    --navy: #0B1F4B;
-    --navy-2: #16306B;
-    --blue: #0061F2;
-    --blue-hover: #0050CC;
-    --blue-soft: #E8F0FE;
-    --bg: #F5F8FE;
+    /* Bảng màu chuẩn thương hiệu Studocu */
+    --sd-navy: #0A1931;
+    --sd-navy-mid: #162B52;
+    --sd-blue: #0066FF;
+    --sd-blue-hover: #0052CC;
+    --sd-blue-pale: #EDF4FF;
+    --sd-cyan: #00C2FF;
+    --sd-green: #00B67A;
+    --sd-green-pale: #E6F8F2;
+    --sd-purple: #6C5CE7;
+    --sd-amber: #FF9F1C;
+    --sd-red: #E02D4B;
+    --sd-red-pale: #FDEDF0;
+
+    --bg: #F6F8FC;
     --card: #FFFFFF;
-    --line: #E1E8F5;
-    --line-strong: #CBD7EE;
-    --text: #0B1F4B;
-    --muted: #5C6E94;
-    --green: #0E9F6E;
-    --green-soft: #E4F7EF;
-    --red: #D92D4A;
-    --red-soft: #FDEAEE;
-    --cake: linear-gradient(135deg, #FF4F9A 0%, #8B5CF6 100%);
+    --line: #E2E8F4;
+    --line-strong: #CBD6EA;
+    --text: #0A1931;
+    --muted: #586A8C;
+
+    --cake: linear-gradient(135deg, #FF4F9A 0%, #7C3AED 100%);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --shadow-sm: 0 1px 2px rgba(11,31,75,.06), 0 1px 3px rgba(11,31,75,.04);
-    --shadow-md: 0 8px 24px rgba(11,31,75,.08);
-    --shadow-lg: 0 24px 60px rgba(11,31,75,.14);
+    --shadow-sm: 0 2px 6px rgba(10, 25, 49, 0.05);
+    --shadow-md: 0 12px 32px rgba(10, 25, 49, 0.08);
+    --shadow-pill: 0 16px 44px rgba(0, 102, 255, 0.14), 0 4px 12px rgba(10, 25, 49, 0.06);
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -44,285 +51,765 @@ body {
     flex-direction: column;
     -webkit-tap-highlight-color: transparent;
 }
-h1, h2, h3, .brand-name, .display { font-family: 'Outfit', 'Inter', system-ui, sans-serif; letter-spacing: -0.02em; }
+h1, h2, h3, .brand-name, .display {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+}
 .hidden { display: none !important; }
 button { font-family: inherit; }
 
-/* ============ NAVBAR ============ */
+/* ============ THANH ĐẦU TRANG CHUẨN STUDOCU ============ */
 .navbar {
-    position: sticky; top: 0; z-index: 20;
-    background: rgba(255,255,255,.88);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: saturate(160%) blur(12px);
     -webkit-backdrop-filter: saturate(160%) blur(12px);
     border-bottom: 1px solid var(--line);
 }
 .navbar-inner {
-    max-width: 1120px; margin: 0 auto; padding: 12px 20px;
-    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 12px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
 }
-.brand { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
-.brand svg { width: 34px; height: 34px; flex: none; }
-.brand-name { font-size: 20px; font-weight: 800; color: var(--navy); line-height: 1; }
-.brand-name b { color: var(--blue); font-weight: 800; }
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+.brand-logo-wrap {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+.brand-logo-wrap svg {
+    width: 28px;
+    height: 28px;
+}
+.brand-name {
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--sd-navy);
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.brand-name span.dl {
+    color: var(--sd-blue);
+}
 .year-chip {
-    font-family: 'Outfit', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em;
-    color: #fff; background: linear-gradient(135deg, var(--blue), #5B8DEF);
-    padding: 3px 8px; border-radius: 999px; margin-left: 2px; transform: translateY(-1px);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--sd-blue);
+    background: var(--sd-blue-pale);
+    border: 1px solid #C7DCFF;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-left: 3px;
 }
-.nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
 
 .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    border: 1px solid var(--line-strong); background: #fff; color: var(--navy);
-    font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 10px; cursor: pointer;
-    transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px solid var(--line-strong);
+    background: #fff;
+    color: var(--sd-navy);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 .btn:active { transform: scale(0.97); }
-.btn:focus-visible, .search-input:focus-visible, input:focus-visible { outline: none; }
-.btn:focus-visible { box-shadow: 0 0 0 3px rgba(0,97,242,.28); }
-.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-.btn-ghost { border-color: transparent; background: transparent; }
-.btn-danger-soft { color: var(--red); }
-.btn[disabled] { opacity: .6; cursor: not-allowed; }
+.btn-primary {
+    background: var(--sd-blue);
+    border-color: var(--sd-blue);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(0, 102, 255, 0.25);
+}
+.btn-ghost {
+    border-color: transparent;
+    background: transparent;
+}
+.btn-danger-soft { color: var(--sd-red); }
 @media (hover: hover) and (pointer: fine) {
-    .btn:hover { border-color: var(--blue); color: var(--blue); }
-    .btn-primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); color: #fff; }
-    .btn-ghost:hover { background: var(--blue-soft); border-color: transparent; }
+    .btn:hover { border-color: var(--sd-blue); color: var(--sd-blue); }
+    .btn-primary:hover { background: var(--sd-blue-hover); border-color: var(--sd-blue-hover); color: #fff; }
+    .btn-ghost:hover { background: var(--sd-blue-pale); border-color: transparent; }
 }
 .wallet-pill {
-    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-    background: var(--green-soft); color: #067A55; border: 1px solid #BFE9D8;
-    padding: 7px 8px 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    background: var(--sd-green-pale);
+    color: #007A52;
+    border: 1.5px solid #B5EAD7;
+    padding: 6px 8px 6px 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 800;
     transition: transform 160ms var(--ease-out);
 }
 .wallet-pill:active { transform: scale(0.97); }
-.wallet-pill .plus { background: var(--green); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
-
-/* ============ LAYOUT ============ */
-.main-wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 20px 56px; flex: 1; }
-section:not(.hidden) { animation: viewIn 240ms var(--ease-out) both; }
-@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } }
-
-/* ============ HERO ============ */
-.hero {
-    position: relative; text-align: center; padding: 64px 0 36px; max-width: 800px; margin: 0 auto;
+.wallet-pill .plus {
+    background: var(--sd-green);
+    color: #fff;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
 }
-.hero::before {
-    content: ""; position: absolute; inset: -40px -20vw auto; height: 420px; z-index: -1;
-    background:
-      radial-gradient(520px 260px at 20% 30%, rgba(0,97,242,.12), transparent 70%),
-      radial-gradient(480px 240px at 82% 20%, rgba(91,141,239,.14), transparent 70%);
+
+/* ============ KHUNG CHÍNH & NỀN HÌNH HỌC STUDOCU ============ */
+.main-wrap {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 20px 64px;
+    flex: 1;
+}
+section:not(.hidden) {
+    animation: viewIn 240ms var(--ease-out) both;
+}
+@keyframes viewIn {
+    from { opacity: 0; transform: translateY(8px); }
+}
+
+/* ============ HERO CHUẨN STUDOCU + LOGO CHÍNH THỨC ============ */
+.hero-banner {
+    position: relative;
+    background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%);
+    border: 1px solid #DCE7FB;
+    border-radius: 28px;
+    padding: 44px 28px 46px;
+    margin-top: 24px;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+}
+/* Khối trang trí mềm ở 4 góc đúng phong cách trang chủ Studocu */
+.hero-shape-tl {
+    position: absolute;
+    top: -48px;
+    left: -48px;
+    width: 190px;
+    height: 190px;
+    border-radius: 46px;
+    background: linear-gradient(135deg, rgba(0, 102, 255, 0.14), rgba(0, 194, 255, 0.06));
+    transform: rotate(18deg);
     pointer-events: none;
 }
-.hero-badge {
-    display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
-    background: #fff; border: 1px solid var(--line); border-radius: 999px;
-    font-size: 12.5px; font-weight: 600; color: var(--muted); box-shadow: var(--shadow-sm);
+.hero-shape-tr {
+    position: absolute;
+    top: -36px;
+    right: -36px;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(0, 182, 122, 0.14), rgba(0, 194, 255, 0.05));
+    pointer-events: none;
 }
-.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); position: relative; }
+.hero-shape-bl {
+    position: absolute;
+    bottom: -55px;
+    left: 8%;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: rgba(108, 92, 231, 0.08);
+    pointer-events: none;
+}
+.hero-shape-br {
+    position: absolute;
+    bottom: -40px;
+    right: 6%;
+    width: 150px;
+    height: 150px;
+    border-radius: 38px;
+    background: rgba(255, 159, 28, 0.10);
+    transform: rotate(-15deg);
+    pointer-events: none;
+}
+
+.hero-logo-card {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #FFFFFF;
+    border: 1.5px solid #DCE7FB;
+    border-radius: 26px;
+    padding: 8px 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 12px 30px rgba(10, 25, 49, 0.07);
+    overflow: hidden;
+}
+.hero-logo-img {
+    height: 156px;
+    width: auto;
+    object-fit: cover;
+    display: block;
+    margin: -14px -10px;
+}
+
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 15px;
+    background: #FFFFFF;
+    border: 1px solid #D5E3FC;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sd-navy-mid);
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+}
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--sd-green);
+    position: relative;
+}
 .live-dot::after {
-    content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--green);
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--sd-green);
     animation: ping 1.8s var(--ease-out) infinite;
 }
-@keyframes ping { from { transform: scale(1); opacity: .5; } to { transform: scale(2.6); opacity: 0; } }
-.hero-title {
-    font-size: clamp(34px, 6vw, 58px); font-weight: 800; line-height: 1.04; margin: 20px 0 14px; color: var(--navy);
+@keyframes ping {
+    from { transform: scale(1); opacity: 0.55; }
+    to { transform: scale(2.6); opacity: 0; }
 }
-.hero-title .accent { color: var(--blue); display: inline-block; }
-.hero-sub { color: var(--muted); font-size: 16.5px; line-height: 1.6; margin: 0 auto 30px; max-width: 600px; }
 
+.hero-title {
+    font-size: clamp(28px, 4.4vw, 44px);
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 0 auto 12px;
+    color: var(--sd-navy);
+    max-width: 720px;
+}
+.hero-title .accent {
+    color: var(--sd-blue);
+}
+.hero-sub {
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 0 auto 28px;
+    max-width: 620px;
+}
+
+/* Thanh tìm kiếm / dán link tròn (Pill Search Bar) đặc trưng của Studocu */
 .search-bar {
-    display: flex; align-items: center; gap: 8px; background: #fff;
-    border: 2px solid var(--line-strong); border-radius: 18px; padding: 8px 8px 8px 18px;
-    box-shadow: var(--shadow-md);
-    transition: border-color 200ms ease, box-shadow 200ms ease;
+    max-width: 740px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #FFFFFF;
+    border: 2px solid #C4D7F7;
+    border-radius: 999px;
+    padding: 8px 8px 8px 22px;
+    box-shadow: var(--shadow-pill);
+    transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms var(--ease-out);
 }
-.search-bar:focus-within { border-color: var(--blue); box-shadow: 0 0 0 5px rgba(0,97,242,.14), var(--shadow-md); }
-.search-icon { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.search-bar:focus-within {
+    border-color: var(--sd-blue);
+    box-shadow: 0 0 0 6px rgba(0, 102, 255, 0.14), var(--shadow-pill);
+}
+.search-icon {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    color: var(--sd-blue);
+}
 .search-input {
-    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
-    font: 500 16px 'Inter', sans-serif; color: var(--navy); padding: 13px 4px;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: 500 16px 'Inter', sans-serif;
+    color: var(--sd-navy);
+    padding: 13px 6px;
 }
-.search-input::placeholder { color: #8FA0C2; }
+.search-input::placeholder {
+    color: #8496B8;
+}
 .search-btn {
-    border: 0; border-radius: 12px; background: var(--blue); color: #fff; cursor: pointer;
-    font: 700 15.5px 'Outfit', 'Inter', sans-serif; padding: 15px 26px; white-space: nowrap;
-    display: inline-flex; align-items: center; gap: 8px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sd-blue);
+    color: #FFFFFF;
+    cursor: pointer;
+    font: 800 15.5px 'Plus Jakarta Sans', 'Inter', sans-serif;
+    padding: 15px 28px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 8px 20px rgba(0, 102, 255, 0.28);
     transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .search-btn:active { transform: scale(0.97); }
-.search-btn svg { width: 18px; height: 18px; transition: transform 200ms var(--ease-out); }
+.search-btn svg {
+    width: 18px;
+    height: 18px;
+    transition: transform 200ms var(--ease-out);
+}
 @media (hover: hover) and (pointer: fine) {
-    .search-btn:hover { background: var(--blue-hover); }
+    .search-btn:hover { background: var(--sd-blue-hover); }
     .search-btn:hover svg { transform: translateY(2px); }
 }
-.search-btn[disabled] { background: #9DB2D6; cursor: progress; }
+.search-btn[disabled] {
+    background: #92A8CE;
+    box-shadow: none;
+    cursor: progress;
+}
 .search-btn .spin {
-    width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
     animation: spin 600ms linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
 @media (max-width: 640px) {
-    .hero { padding-top: 40px; }
-    .search-bar { flex-direction: column; align-items: stretch; padding: 12px; gap: 8px; }
+    .hero-banner { padding: 30px 16px 32px; border-radius: 22px; }
+    .hero-logo-img { height: 104px; }
+    .search-bar {
+        flex-direction: column;
+        align-items: stretch;
+        border-radius: 20px;
+        padding: 12px;
+        gap: 10px;
+    }
     .search-icon { display: none; }
-    .search-input { padding: 10px 6px; }
-    .search-btn { justify-content: center; }
+    .search-input { padding: 10px 6px; text-align: center; }
+    .search-btn { justify-content: center; width: 100%; }
 }
 
-.trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin-top: 22px; }
+.trust {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+}
 .trust span {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--navy-2);
-    background: #fff; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sd-navy-mid);
+    background: #FFFFFF;
+    border: 1px solid #D9E5FA;
+    padding: 7px 14px;
+    border-radius: 999px;
 }
-.trust svg { width: 15px; height: 15px; color: var(--blue); }
+.trust svg {
+    width: 15px;
+    height: 15px;
+    color: var(--sd-green);
+}
 
-.hero > * { animation: rise 520ms var(--ease-out) both; }
-.hero > :nth-child(1) { animation-delay: 0ms; }
-.hero > :nth-child(2) { animation-delay: 60ms; }
-.hero > :nth-child(3) { animation-delay: 130ms; }
-.hero > :nth-child(4) { animation-delay: 210ms; }
-.hero > :nth-child(5) { animation-delay: 270ms; }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 8px; }
+/* 3 Bước hướng dẫn mang màu sắc thẻ học tập Studocu */
+.steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 24px 0 8px;
+}
 .step {
-    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-sm);
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+    transition: transform 200ms var(--ease-out), box-shadow 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .step:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
 }
 .step-num {
-    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-    background: var(--blue-soft); color: var(--blue); font: 800 15px 'Outfit', sans-serif; margin-bottom: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--sd-blue-pale);
+    color: var(--sd-blue);
+    font: 800 16px 'Plus Jakarta Sans', sans-serif;
+    margin-bottom: 12px;
 }
-.step h3 { margin: 0 0 6px; font-size: 16.5px; }
-.step p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.55; }
+.step:nth-child(2) .step-num {
+    background: var(--sd-green-pale);
+    color: var(--sd-green);
+}
+.step:nth-child(3) .step-num {
+    background: #F2EEFF;
+    color: var(--sd-purple);
+}
+.step h3 { margin: 0 0 6px; font-size: 17px; color: var(--sd-navy); }
+.step p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
 
-/* ============ CARDS / FORMS ============ */
+/* ============ THẺ & BIỂU MẪU ============ */
 .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px;
-    box-shadow: var(--shadow-md); margin-bottom: 20px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: var(--shadow-md);
+    margin-bottom: 20px;
 }
-.card h2 { font-size: 21px; margin: 0 0 6px; }
-.card h3 { font-size: 17px; margin: 0 0 12px; }
+.card h2 { font-size: 21px; margin: 0 0 6px; color: var(--sd-navy); }
+.card h3 { font-size: 17px; margin: 0 0 12px; color: var(--sd-navy); }
 .muted { color: var(--muted); }
-label { display: block; margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--navy-2); }
+label {
+    display: block;
+    margin: 15px 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sd-navy-mid);
+}
 input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="number"], textarea {
-    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line-strong);
-    background: #fff; color: var(--navy); font: 500 14.5px 'Inter', sans-serif; outline: none;
+    width: 100%;
+    padding: 12px 15px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line-strong);
+    background: #fff;
+    color: var(--sd-navy);
+    font: 500 14.5px 'Inter', sans-serif;
+    outline: none;
     transition: border-color 160ms ease, box-shadow 160ms ease;
 }
-input::placeholder, textarea::placeholder { color: #98A8C8; }
-input:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,97,242,.14); }
+input::placeholder, textarea::placeholder { color: #95A5C6; }
+input:focus, textarea:focus {
+    border-color: var(--sd-blue);
+    box-shadow: 0 0 0 4px rgba(0, 102, 255, 0.14);
+}
 input[readonly] { background: var(--bg); }
 textarea { font-family: Consolas, monospace; font-size: 12.5px; resize: vertical; }
+
 .btn-full {
-    width: 100%; margin-top: 22px; padding: 14px 18px; border: 0; border-radius: 12px; background: var(--blue); color: #fff;
-    font: 700 15.5px 'Outfit', 'Inter', sans-serif; cursor: pointer;
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sd-blue);
+    color: #fff;
+    font: 800 15.5px 'Plus Jakarta Sans', 'Inter', sans-serif;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 102, 255, 0.22);
     transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .btn-full:active { transform: scale(0.98); }
-.btn-full.green { background: var(--green); }
-.btn-full.navy { background: var(--navy); }
-.btn-full.cake { background: var(--cake); }
+.btn-full.green { background: var(--sd-green); box-shadow: 0 8px 20px rgba(0, 182, 122, 0.22); }
+.btn-full.navy { background: var(--sd-navy); box-shadow: none; }
+.btn-full.cake { background: var(--cake); box-shadow: 0 8px 20px rgba(255, 79, 154, 0.25); }
 @media (hover: hover) and (pointer: fine) {
-    .btn-full:hover { background: var(--blue-hover); }
-    .btn-full.green:hover { background: #0B8A60; }
-    .btn-full.navy:hover { background: var(--navy-2); }
-    .btn-full.cake:hover { background: var(--cake); filter: brightness(.95); }
+    .btn-full:hover { background: var(--sd-blue-hover); }
+    .btn-full.green:hover { background: #009966; }
+    .btn-full.navy:hover { background: var(--sd-navy-mid); }
+    .btn-full.cake:hover { filter: brightness(0.95); }
 }
 
 .alert-box {
-    margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 13.8px; line-height: 1.55; display: none;
+    margin-top: 14px;
+    padding: 12px 15px;
+    border-radius: 14px;
+    font-size: 13.8px;
+    line-height: 1.55;
+    display: none;
     animation: viewIn 200ms var(--ease-out) both;
 }
-.alert-error { background: var(--red-soft); border: 1px solid #F6C3CD; color: #A61B34; }
-.alert-success { background: var(--green-soft); border: 1px solid #BFE9D8; color: #067A55; }
+.alert-error { background: var(--sd-red-pale); border: 1px solid #F7C4CE; color: #A61B34; }
+.alert-success { background: var(--sd-green-pale); border: 1px solid #B6EAD7; color: #006B47; }
 
-/* ============ AUTH ============ */
-.auth-wrapper { max-width: 460px; margin: 40px auto 20px; padding: 28px; }
+/* ============ KHUNG ĐĂNG KÝ / ĐĂNG NHẬP CÓ LOGO ============ */
+.auth-wrapper {
+    max-width: 470px;
+    margin: 32px auto 20px;
+    padding: 28px;
+}
+.auth-brand-head {
+    text-align: center;
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+.auth-brand-head img {
+    height: 118px;
+    width: auto;
+    object-fit: contain;
+    margin: -12px auto;
+    display: block;
+}
 .auth-tabs {
-    position: relative; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 22px;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 22px;
 }
 .auth-tabs::before {
-    content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3);
-    background: #fff; border-radius: 10px; box-shadow: var(--shadow-sm);
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    background: var(--sd-blue);
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(0, 102, 255, 0.25);
     transform: translateX(calc(var(--i, 0) * 100%));
     transition: transform 260ms var(--ease-in-out), opacity 160ms ease;
 }
 .auth-tabs[data-i="-1"]::before { opacity: 0; }
 .auth-tab-btn {
-    position: relative; z-index: 1; border: 0; background: transparent; padding: 10px 6px; border-radius: 10px;
-    font: 700 13.5px 'Inter', sans-serif; color: var(--muted); cursor: pointer; transition: color 200ms ease;
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: transparent;
+    padding: 10px 6px;
+    border-radius: 999px;
+    font: 700 13.5px 'Inter', sans-serif;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 200ms ease;
 }
-.auth-tab-btn.active { color: var(--blue); }
+.auth-tab-btn.active { color: #FFFFFF; }
 .pending-link {
-    background: var(--blue-soft); border: 1px solid #C5D9FB; color: var(--navy-2);
-    padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; margin-bottom: 16px;
+    background: var(--sd-blue-pale);
+    border: 1px solid #C5D9FB;
+    color: var(--sd-navy-mid);
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
 }
-.pending-link code { display: block; word-break: break-all; margin-top: 4px; color: var(--blue); font-size: 12px; }
-.link-btn { background: none; border: 0; color: var(--blue); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0; }
+.pending-link code {
+    display: block;
+    word-break: break-all;
+    margin-top: 4px;
+    color: var(--sd-blue);
+    font-size: 12px;
+}
+.link-btn {
+    background: none;
+    border: 0;
+    color: var(--sd-blue);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0;
+}
 .link-btn:hover { text-decoration: underline; }
 
-/* ============ RESULT ============ */
-.result-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+/* ============ KẾT QUẢ TẢI TÀI LIỆU ============ */
+.result-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
 .charge-badge {
-    background: var(--green-soft); border: 1px solid #BFE9D8; color: #067A55; padding: 8px 14px;
-    border-radius: 12px; font-size: 13px; font-weight: 700;
+    background: var(--sd-green-pale);
+    border: 1px solid #B5EAD7;
+    color: #007A52;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
 }
 .dl-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .dl-btn {
-    flex: 1; min-width: 190px; padding: 14px 18px; border-radius: 12px; text-decoration: none; text-align: center;
-    font: 700 14.5px 'Outfit', 'Inter', sans-serif; color: #fff; background: var(--blue);
+    flex: 1;
+    min-width: 190px;
+    padding: 14px 18px;
+    border-radius: 999px;
+    text-decoration: none;
+    text-align: center;
+    font: 800 14.5px 'Plus Jakarta Sans', 'Inter', sans-serif;
+    color: #fff;
+    background: var(--sd-blue);
     transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 .dl-btn:active { transform: scale(0.97); }
-.dl-btn.primary { background: var(--green); }
-.dl-btn.light { background: #fff; color: var(--navy); border: 1.5px solid var(--line-strong); }
-@media (hover: hover) and (pointer: fine) { .dl-btn:hover { filter: brightness(.94); } }
-.preview-frame { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #fff; margin-top: 16px; }
-
-/* ============ WALLET ============ */
-.grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start; margin-top: 36px; }
-@media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; margin-top: 24px; } }
-.cake-badge { background: var(--cake); color: #fff; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
-.qr-frame { background: #fff; padding: 14px; border: 1px solid var(--line); border-radius: 16px; max-width: 270px; margin: 0 auto; }
-.qr-frame img { width: 100%; height: auto; display: block; border-radius: 8px; }
-.copy-row {
-    display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    background: var(--bg); border: 1px solid var(--line); padding: 11px 14px; border-radius: 12px; margin-bottom: 10px;
+.dl-btn.primary { background: var(--sd-green); }
+.dl-btn.light {
+    background: #fff;
+    color: var(--sd-navy);
+    border: 1.5px solid var(--line-strong);
 }
-.copy-row.hot { background: #FFF1F7; border-color: #FFC3DD; }
-.copy-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
-.copy-val { font-weight: 700; color: var(--navy); font-size: 15px; margin-top: 2px; word-break: break-all; }
+@media (hover: hover) and (pointer: fine) { .dl-btn:hover { filter: brightness(0.95); } }
+.preview-frame {
+    width: 100%;
+    height: 640px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    margin-top: 16px;
+}
+
+/* ============ VÍ TIỀN & QUẢN LÝ ============ */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 20px;
+    align-items: start;
+    margin-top: 28px;
+}
+@media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; margin-top: 20px; } }
+.cake-badge {
+    background: var(--cake);
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+}
+.qr-frame {
+    background: #fff;
+    padding: 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    max-width: 270px;
+    margin: 0 auto;
+    box-shadow: var(--shadow-sm);
+}
+.qr-frame img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.copy-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 11px 14px;
+    border-radius: 14px;
+    margin-bottom: 10px;
+}
+.copy-row.hot {
+    background: #EDF4FF;
+    border: 1.5px solid #9EC5FF;
+}
+.copy-label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.copy-val { font-weight: 800; color: var(--sd-navy); font-size: 15px; margin-top: 2px; word-break: break-all; }
 .copy-btn {
-    flex: none; background: #fff; border: 1px solid var(--line-strong); color: var(--navy); padding: 6px 12px;
-    border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    flex: none;
+    background: #fff;
+    border: 1.5px solid var(--line-strong);
+    color: var(--sd-navy);
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
     transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease;
 }
 .copy-btn:active { transform: scale(0.95); }
-@media (hover: hover) and (pointer: fine) { .copy-btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); } }
-.balance-big { font: 800 38px 'Outfit', sans-serif; color: var(--green); margin-top: 2px; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) {
+    .copy-btn:hover { background: var(--sd-blue); color: #fff; border-color: var(--sd-blue); }
+}
+.balance-big {
+    font: 800 38px 'Plus Jakarta Sans', sans-serif;
+    color: var(--sd-green);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .tbl-scroll { overflow-x: auto; max-height: 240px; }
 
-/* ============ TOAST ============ */
-#toastHost { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+/* ============ THÔNG BÁO NHỎ ============ */
+#toastHost {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none;
+}
 .toast {
-    background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 13.8px; font-weight: 600;
-    box-shadow: var(--shadow-lg); max-width: 92vw;
-    opacity: 0; transform: translateY(12px) scale(.97);
+    background: var(--sd-navy);
+    color: #fff;
+    padding: 11px 20px;
+    border-radius: 999px;
+    font-size: 13.8px;
+    font-weight: 700;
+    box-shadow: 0 20px 50px rgba(10, 25, 49, 0.22);
+    max-width: 92vw;
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
     transition: opacity 260ms ease, transform 260ms var(--ease-out);
 }
 .toast.in { opacity: 1; transform: none; }
-.toast.out { opacity: 0; transform: translateY(12px) scale(.97); transition-duration: 180ms; }
+.toast.out { opacity: 0; transform: translateY(12px) scale(0.97); transition-duration: 180ms; }
 
-.footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 22px 16px 30px; border-top: 1px solid var(--line); background: #fff; }
+.footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 24px 16px 32px;
+    border-top: 1px solid var(--line);
+    background: #fff;
+}
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+    *, *::before, *::after {
+        animation-duration: 1ms !important;
+        animation-delay: 0ms !important;
+        transition-duration: 1ms !important;
+    }
     .live-dot::after { animation: none; }
 }
 </style>
@@ -332,12 +819,18 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 <header class="navbar">
   <div class="navbar-inner">
     <div class="brand" onclick="switchView('home')">
-      <svg viewBox="0 0 48 48" fill="none" stroke="#0B1F4B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M30 7H17a8 8 0 0 0-8 8v17a8 8 0 0 0 8 8"/>
-        <rect x="17" y="12" width="21" height="29" rx="4"/>
-        <path d="M27.5 19v12M22.5 26.5l5 5 5-5" stroke="#0061F2"/>
-      </svg>
-      <div class="brand-name">Studocu <b>Downloader</b> <span class="year-chip">2027</span></div>
+      <div class="brand-logo-wrap">
+        <svg viewBox="0 0 48 48" fill="none" stroke="#0A1931" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M29 7H16a7 7 0 0 0-7 7v19a7 7 0 0 0 7 7h17a7 7 0 0 0 7-7V20"/>
+          <path d="M16 14h15l6 6v14a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3z"/>
+          <path d="M25 20v11M20.5 26.5L25 31l4.5-4.5" stroke="#0066FF"/>
+        </svg>
+      </div>
+      <div class="brand-name">
+        <span>Studocu</span>
+        <span class="dl">Downloader</span>
+        <span class="year-chip">2027</span>
+      </div>
     </div>
 
     <div class="nav-right" id="navGuest">
@@ -347,7 +840,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 
     <div class="nav-right hidden" id="navUser">
       <div class="wallet-pill" onclick="switchView('wallet')" title="Nạp thêm tiền vào ví">
-        <span>Ví</span><span id="navBalanceText">0đ</span><span class="plus">+ Nạp</span>
+        <span>Số dư:</span><span id="navBalanceText">0đ</span><span class="plus">+ Nạp tiền</span>
       </div>
       <button class="btn btn-ghost" onclick="switchView('home')">Tải tài liệu</button>
       <button class="btn btn-ghost" onclick="switchView('wallet')">Ví tiền</button>
@@ -359,44 +852,77 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 
 <main class="main-wrap">
 
-  <!-- ================= HOME ================= -->
+  <!-- ================= TRANG CHỦ ================= -->
   <section id="viewHome">
-    <div class="hero">
-      <div class="hero-badge"><span class="live-dot"></span><span>Hệ thống hoạt động 24/7 · Giữ nguyên chữ &amp; bố cục gốc</span></div>
-      <h1 class="hero-title">Studocu <span class="accent">Downloader</span><br>2027</h1>
-      <p class="hero-sub">Dán đường dẫn tài liệu Studocu để tải về bản <b>PDF</b> hoặc <b>Word</b> rõ nét 100%, không bị mờ. Nạp ví tự động qua ngân hàng Cake, chỉ trả phí cho tài liệu bạn tải.</p>
+    <div class="hero-banner">
+      <div class="hero-shape-tl"></div>
+      <div class="hero-shape-tr"></div>
+      <div class="hero-shape-bl"></div>
+      <div class="hero-shape-br"></div>
+
+      <!-- Logo chính thức bạn cung cấp -->
+      <div class="hero-logo-card">
+        <img src="/logo.png" alt="Studocu Downloader Logo" class="hero-logo-img" />
+      </div>
+
+      <div>
+        <div class="hero-badge">
+          <span class="live-dot"></span>
+          <span>Hoạt động 24/7 · Tải tài liệu học tập giữ nguyên chữ &amp; bố cục gốc</span>
+        </div>
+      </div>
+
+      <h1 class="hero-title">Tải tài liệu <span class="accent">Studocu</span> rõ nét chỉ với 1 đường dẫn</h1>
+      <p class="hero-sub">
+        Dán đường dẫn tài liệu bạn cần vào thanh bên dưới để tải ngay tệp <b>PDF</b> hoặc <b>Word</b> gốc không bị làm mờ. Nạp ví tự động qua ngân hàng Cake trong 1 phút.
+      </p>
 
       <div class="search-bar">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/>
+          <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>
+        </svg>
         <input id="heroDocUrl" class="search-input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-               placeholder="Dán đường dẫn tài liệu Studocu tại đây…"
+               placeholder="Dán đường dẫn tài liệu Studocu tại đây (https://www.studocu.vn/...)"
                onpaste="handleHeroPaste()" onkeydown="if(event.key==='Enter') handleHeroSubmit()" />
         <button id="heroSubmitBtn" class="search-btn" onclick="handleHeroSubmit()">
           <span id="heroSubmitLabel">Tải tài liệu</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>
         </button>
       </div>
 
-      <div id="heroStatusBox" class="alert-box" style="text-align:left;"></div>
+      <div id="heroStatusBox" class="alert-box" style="max-width:720px;margin:16px auto 0;text-align:left;"></div>
 
       <div class="trust">
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>PDF &amp; Word gốc</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Không bị mờ trang</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Lỗi thì không trừ tiền</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Tải lại miễn phí</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Bản PDF &amp; Word gốc</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Không bị che mờ trang</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Tải lỗi không trừ tiền</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Tải lại miễn phí 0đ</span>
       </div>
     </div>
 
     <div class="steps">
-      <div class="step"><div class="step-num">1</div><h3>Dán đường dẫn</h3><p>Sao chép địa chỉ tài liệu trên studocu.vn hoặc studocu.com rồi dán vào thanh phía trên.</p></div>
-      <div class="step"><div class="step-num">2</div><h3>Đăng ký &amp; nạp ví</h3><p>Tạo tài khoản và quét mã QR ngân hàng Cake. Số dư được cộng tự động trong khoảng 1 phút.</p></div>
-      <div class="step"><div class="step-num">3</div><h3>Tải tệp về máy</h3><p>Xem trước toàn bộ các trang rồi tải về bản PDF hoặc Word. Tài liệu đã mua được tải lại miễn phí.</p></div>
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>Dán đường dẫn</h3>
+        <p>Sao chép địa chỉ tài liệu trên studocu.vn hoặc studocu.com rồi dán vào thanh tìm kiếm màu xanh ở trên.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>Đăng ký &amp; nạp ví</h3>
+        <p>Tạo tài khoản nhanh và quét mã QR ngân hàng Cake. Số dư của bạn được cộng tự động ngay sau khi chuyển.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>Tải tệp về máy</h3>
+        <p>Xem trước toàn bộ các trang tài liệu ngay trên web rồi tải về bản PDF hoặc Word rõ nét.</p>
+      </div>
     </div>
 
     <div id="resultCard" class="card hidden" style="margin-top:22px;">
       <div class="result-head">
         <div>
-          <h2 id="resDocTitle" style="color:var(--blue);">Tên tài liệu</h2>
+          <h2 id="resDocTitle" style="color:var(--sd-blue);">Tên tài liệu</h2>
           <div id="resDocMeta" class="muted" style="font-size:13.5px;margin-top:6px;"></div>
         </div>
         <div id="resChargeBadge" class="charge-badge"></div>
@@ -410,9 +936,13 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     </div>
   </section>
 
-  <!-- ================= AUTH ================= -->
+  <!-- ================= ĐĂNG KÝ / ĐĂNG NHẬP / QUÊN MẬT KHẨU ================= -->
   <section id="viewAuth" class="hidden">
     <div class="card auth-wrapper">
+      <div class="auth-brand-head">
+        <img src="/logo.png" alt="Studocu Downloader" />
+      </div>
+
       <div class="auth-tabs" id="authTabs" data-i="0" style="--i:0">
         <button id="tabBtnRegister" class="auth-tab-btn active" onclick="openAuthTab('register')">Đăng ký</button>
         <button id="tabBtnLogin" class="auth-tab-btn" onclick="openAuthTab('login')">Đăng nhập</button>
@@ -461,7 +991,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
       </div>
 
       <div id="formResetToken" class="hidden">
-        <h2 style="color:var(--blue);">Tạo mật khẩu mới</h2>
+        <h2 style="color:var(--sd-blue);">Tạo mật khẩu mới</h2>
         <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Nhập mật khẩu mới cho tài khoản của bạn.</p>
         <input id="resetTokenValue" type="hidden" />
         <label>Mật khẩu mới</label>
@@ -474,7 +1004,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     </div>
   </section>
 
-  <!-- ================= WALLET ================= -->
+  <!-- ================= VÍ TIỀN ================= -->
   <section id="viewWallet" class="hidden">
     <div class="grid-2">
       <div class="card">
@@ -488,21 +1018,21 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
           <div class="copy-row"><div><div class="copy-label">Ngân hàng nhận</div><div class="copy-val" id="bankNameDisplay">CAKE by VPBank</div></div></div>
           <div class="copy-row"><div><div class="copy-label">Số tài khoản</div><div class="copy-val" id="bankAccNoDisplay">---</div></div><button class="copy-btn" onclick="copyText('bankAccNoDisplay')">Sao chép</button></div>
           <div class="copy-row"><div><div class="copy-label">Chủ tài khoản</div><div class="copy-val" id="bankAccNameDisplay">---</div></div></div>
-          <div class="copy-row hot"><div><div class="copy-label" style="color:#D6286F;">NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC GHI ĐÚNG)</div><div class="copy-val" id="bankDepositCodeDisplay" style="font-size:19px;letter-spacing:.04em;color:#D6286F;">SDU1001</div></div><button class="copy-btn" onclick="copyText('bankDepositCodeDisplay')">Sao chép mã</button></div>
+          <div class="copy-row hot"><div><div class="copy-label" style="color:var(--sd-blue);">NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC GHI ĐÚNG)</div><div class="copy-val" id="bankDepositCodeDisplay" style="font-size:20px;letter-spacing:.04em;color:var(--sd-blue);">SDU1001</div></div><button class="copy-btn" onclick="copyText('bankDepositCodeDisplay')">Sao chép mã</button></div>
         </div>
-        <button class="btn-full cake" onclick="refreshUserProfile(true)">Tôi đã chuyển khoản — kiểm tra số dư</button>
+        <button class="btn-full" onclick="refreshUserProfile(true)">Tôi đã chuyển khoản — kiểm tra số dư</button>
       </div>
 
       <div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
             <div>
-              <div class="muted" style="font-size:13px;font-weight:600;">Số dư khả dụng</div>
+              <div class="muted" style="font-size:13px;font-weight:700;">Số dư khả dụng</div>
               <div id="walletBigBalance" class="balance-big">0đ</div>
             </div>
             <div style="text-align:right;">
               <div class="muted" style="font-size:12.5px;">Phí mỗi tài liệu</div>
-              <div id="walletPricePerDoc" style="font:700 17px 'Outfit',sans-serif;color:var(--blue);">5.000đ / tài liệu</div>
+              <div id="walletPricePerDoc" style="font:800 17px 'Plus Jakarta Sans',sans-serif;color:var(--sd-blue);">5.000đ / tài liệu</div>
               <div class="muted" style="font-size:11.5px;margin-top:2px;">Tải lại tài liệu đã mua: miễn phí</div>
             </div>
           </div>
@@ -525,7 +1055,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     </div>
   </section>
 
-  <!-- ================= ADMIN ================= -->
+  <!-- ================= QUẢN LÝ ================= -->
   <section id="viewAdmin" class="hidden">
     <div class="grid-2">
       <div>
@@ -545,10 +1075,10 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
           <input id="admGasMailerUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
           <label>Mã kết nối tự động (dán vào dòng MA_BAO_MAT trong bộ đọc email)</label>
           <div style="display:flex;gap:8px;">
-            <input id="admWebhookSecret" type="text" readonly style="font-weight:700;color:var(--blue);" />
+            <input id="admWebhookSecret" type="text" readonly style="font-weight:700;color:var(--sd-blue);" />
             <button class="btn" type="button" onclick="copyInputVal('admWebhookSecret')">Sao chép</button>
           </div>
-          <button class="btn-full cake" onclick="saveAdminConfig()">Lưu thông tin</button>
+          <button class="btn-full" onclick="saveAdminConfig()">Lưu thông tin</button>
           <div id="admConfigAlert" class="alert-box"></div>
         </div>
 
@@ -691,7 +1221,7 @@ function setHeroBusy(busy) {
     btn.disabled = busy;
     btn.innerHTML = busy
         ? '<span class="spin"></span><span>Đang tải tài liệu…</span>'
-        : '<span id="heroSubmitLabel">Tải tài liệu</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>';
+        : '<span id="heroSubmitLabel">Tải tài liệu</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>';
 }
 
 async function handleHeroSubmit() {
@@ -731,7 +1261,7 @@ async function handleHeroSubmit() {
 
         const fmt = data.detected_format === "docx" ? "Word (.docx)" : "PDF (.pdf)";
         document.getElementById("resDocTitle").textContent = data.title;
-        document.getElementById("resDocMeta").innerHTML = `Số trang: <b>${esc(data.pages)}</b> · Định dạng gốc: <b style="color:var(--blue);">${fmt}</b>`;
+        document.getElementById("resDocMeta").innerHTML = `Số trang: <b>${esc(data.pages)}</b> · Định dạng gốc: <b style="color:var(--sd-blue);">${fmt}</b>`;
         document.getElementById("resChargeBadge").textContent = data.charged_vnd > 0
             ? `Đã thanh toán −${formatVnd(data.charged_vnd)} · Còn ${formatVnd(data.balance_after_vnd)}`
             : `Tải lại miễn phí · Số dư ${formatVnd(data.balance_after_vnd)}`;
@@ -802,7 +1332,7 @@ async function submitForgot() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Không thể gửi yêu cầu");
         let msg = esc(data.message);
-        if (data.dev_reset_link) msg += `<br><br><a href="${esc(data.dev_reset_link)}" style="color:var(--blue);font-weight:700;">Mở trang đặt lại mật khẩu</a>`;
+        if (data.dev_reset_link) msg += `<br><br><a href="${esc(data.dev_reset_link)}" style="color:var(--sd-blue);font-weight:700;">Mở trang đặt lại mật khẩu</a>`;
         showAlert("forgotAlert", msg, false);
     } catch (e) { showAlert("forgotAlert", esc(e.message), true); }
 }
@@ -879,7 +1409,7 @@ async function refreshUserProfile(notify = false) {
                 const plus = t.amount_vnd >= 0;
                 return `<tr><td class="muted" style="font-size:12px;">${esc(new Date(t.created_at * 1000).toLocaleString("vi-VN"))}</td>
                   <td>${esc(t.description)}</td>
-                  <td style="color:${plus ? "var(--green)" : "var(--red)"};font-weight:700;">${plus ? "+" : ""}${formatVnd(t.amount_vnd)}</td>
+                  <td style="color:${plus ? "var(--sd-green)" : "var(--sd-red)"};font-weight:700;">${plus ? "+" : ""}${formatVnd(t.amount_vnd)}</td>
                   <td>${formatVnd(t.balance_after_vnd)}</td></tr>`;
             }).join("");
         }
@@ -887,9 +1417,9 @@ async function refreshUserProfile(notify = false) {
         if (data.downloads && data.downloads.length) {
             dlBody.innerHTML = data.downloads.map(d => `<tr>
                 <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(d.doc_title)}">${esc(d.doc_title)}</td>
-                <td><b style="color:var(--blue);">${esc(d.detected_format.toUpperCase())}</b> (${esc(d.pages)} tr)</td>
-                <td><a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=pdf" style="color:var(--green);font-weight:600;text-decoration:none;margin-right:10px;">PDF</a>
-                    <a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=docx" style="color:var(--blue);font-weight:600;text-decoration:none;">Word</a></td></tr>`).join("");
+                <td><b style="color:var(--sd-blue);">${esc(d.detected_format.toUpperCase())}</b> (${esc(d.pages)} tr)</td>
+                <td><a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=pdf" style="color:var(--sd-green);font-weight:700;text-decoration:none;margin-right:10px;">PDF</a>
+                    <a href="/api/file/${encodeURIComponent(d.doc_id)}?fmt=docx" style="color:var(--sd-blue);font-weight:700;text-decoration:none;">Word</a></td></tr>`).join("");
         }
 
         if (notify) {
@@ -932,9 +1462,9 @@ async function loadAdminConfig() {
         const uBody = document.getElementById("admUsersBody");
         if (data.users && data.users.length) {
             uBody.innerHTML = data.users.map(u => `<tr>
-                <td><b style="color:var(--blue);">${esc(u.deposit_code)}</b></td>
+                <td><b style="color:var(--sd-blue);">${esc(u.deposit_code)}</b></td>
                 <td>${esc(u.username)}<div class="muted" style="font-size:11.5px;">${esc(u.email)}</div></td>
-                <td style="font-weight:700;color:var(--green);">${formatVnd(u.balance_vnd)}</td>
+                <td style="font-weight:700;color:var(--sd-green);">${formatVnd(u.balance_vnd)}</td>
                 <td><button class="copy-btn" onclick="selectUserForTopup('${esc(u.deposit_code)}')">Chọn cộng tiền</button></td>
             </tr>`).join("");
         }
@@ -945,7 +1475,7 @@ async function loadAdminConfig() {
                 const ok = l.status === "THANH_CONG" || l.status === "CONG_THU_CONG" || l.status === "DA_CONG_TRUOC_DO";
                 return `<tr>
                     <td class="muted" style="font-size:11.5px;white-space:nowrap;">${esc(new Date(l.created_at * 1000).toLocaleString("vi-VN"))}</td>
-                    <td><span style="font-weight:700;font-size:12px;color:${ok ? "var(--green)" : "var(--red)"};">${ok ? "Thành công" : "Cần kiểm tra"}</span></td>
+                    <td><span style="font-weight:700;font-size:12px;color:${ok ? "var(--sd-green)" : "var(--sd-red)"};">${ok ? "Thành công" : "Cần kiểm tra"}</span></td>
                     <td style="font-size:12.5px;">${esc(l.detail)}</td>
                 </tr>`;
             }).join("");

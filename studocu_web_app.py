@@ -1865,6 +1865,14 @@ async def api_get_file(
     )
 
 
+@app.get("/logo.png")
+async def serve_brand_logo():
+    logo_path = BASE_DIR / "web" / "logo.png"
+    if not logo_path.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy logo.")
+    return FileResponse(path=str(logo_path), media_type="image/png")
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return HTMLResponse(
