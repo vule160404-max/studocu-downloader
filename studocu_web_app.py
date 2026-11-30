@@ -26,8 +26,8 @@ from urllib.parse import urlparse
 import uvicorn
 from docx import Document
 from docx.shared import Inches, Pt
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse
 from playwright.async_api import Browser, BrowserContext, async_playwright
 from pydantic import BaseModel
 
@@ -41,6 +41,7 @@ BASE_DIR = Path(__file__).resolve().parent
 COOKIES_POOL_DIR = BASE_DIR / "cookie_pool"
 CACHE_DIR = BASE_DIR / "pdf_cache"
 DATA_DIR = BASE_DIR / "data"
+persistent_cookie_dir = DATA_DIR / "cookie_pool"
 DEFAULT_COOKIES_FILE = BASE_DIR / "cookies.json"
 DB_PATH = DATA_DIR / "studocu_vault.db"
 SECRET_KEY_FILE = DATA_DIR / ".secret_key"
@@ -49,13 +50,15 @@ GAS_TEMPLATE_FILE = BASE_DIR / "google_apps_script_cake.gs"
 COOKIES_POOL_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+persistent_cookie_dir.mkdir(parents=True, exist_ok=True)
 
 MAX_CONCURRENT_JOBS = int(os.environ.get("STUDOCU_MAX_CONCURRENCY", "2"))
 CACHE_TTL_SECONDS = int(os.environ.get("STUDOCU_CACHE_TTL", str(24 * 3600)))
 
-# ==============================================================================
-# 1. CẤU HÌNH BẢO MẬT & CƠ SỞ DỮ LIỆU SQLITE ACID (WALLET + AUTH + CAKE BANK)
-# ==============================================================================
+# Giới hạn số tiền nạp hợp lệ cho mỗi giao dịch (1.000đ -> 50.000.000đ) để chống lỗi số học
+MIN_TOPUP_VND = 1_000
+MAX_TOPUP_VND = 50_000_000
+
 
 def get_or_create_master_secret() -> str:
     env_secret = os.environ.get("STUDOCU_MASTER_SECRET", "").strip()
@@ -75,18 +78,40 @@ SESSION_COOKIE_NAME = "sdu_vault_session"
 SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 ngày
 RESET_TOKEN_TTL_SECONDS = 30 * 60    # 30 phút
 
-# Chống Brute-Force Login / Webhook theo IP trong RAM
 _RATE_LIMIT_STORE: dict[str, list[float]] = {}
+
+
+def get_client_ip(request: Request) -> str:
+    """Lấy đúng địa chỉ IP thật của người dùng khi chạy qua đám mây (Railway / Cloudflare)."""
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    if cf_ip:
+        return cf_ip
+    return request.client.host if request.client else "unknown"
+
+
+def get_public_base_url(request: Request) -> str:
+    """Đảm bảo đường dẫn gửi trong email luôn dùng giao thức bảo mật https:// khi chạy trên mạng."""
+    proto = request.headers.get("x-forwarded-proto", "").strip() or request.url.scheme
+    host = request.headers.get("x-forwarded-host", "").strip() or request.headers.get("host", "").strip()
+    if host:
+        scheme = "https" if ("railway.app" in host or "onrender.com" in host or proto == "https") else proto
+        return f"{scheme}://{host}"
+    return str(request.base_url).rstrip("/")
 
 
 def check_rate_limit(bucket_key: str, max_requests: int, window_seconds: int) -> None:
     now = time.time()
+    if len(_RATE_LIMIT_STORE) > 5000:
+        _RATE_LIMIT_STORE.clear()
     timestamps = _RATE_LIMIT_STORE.get(bucket_key, [])
     timestamps = [ts for ts in timestamps if now - ts < window_seconds]
     if len(timestamps) >= max_requests:
         raise HTTPException(
             status_code=429,
-            detail=f"Thao tác quá nhanh. Vui lòng thử lại sau {window_seconds} giây để đảm bảo an toàn bảo mật.",
+            detail=f"Bạn thao tác quá nhanh. Vui lòng đợi {window_seconds} giây rồi thử lại.",
         )
     timestamps.append(now)
     _RATE_LIMIT_STORE[bucket_key] = timestamps
@@ -195,17 +220,25 @@ def init_database() -> None:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS bank_sync_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                status TEXT NOT NULL,
+                deposit_code TEXT,
+                amount_vnd INTEGER NOT NULL DEFAULT 0,
+                detail TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
             """
         )
 
-        # Khởi tạo cấu hình mặc định cho cổng thanh toán Cake by VPBank & Giá tải tài liệu
         default_webhook_secret = os.environ.get("CAKE_WEBHOOK_SECRET", "").strip() or secrets.token_hex(20)
         defaults = {
-            "cake_bank_bin": os.environ.get("CAKE_BANK_BIN", "546034"),  # Mã chuẩn VietQR Cake by VPBank
+            "cake_bank_bin": os.environ.get("CAKE_BANK_BIN", "546034"),
             "cake_bank_name": os.environ.get("CAKE_BANK_NAME", "CAKE by VPBank"),
-            "cake_account_no": os.environ.get("CAKE_ACCOUNT_NO", "0987654321"),  # Số TK Cake (SĐT)
+            "cake_account_no": os.environ.get("CAKE_ACCOUNT_NO", "0987654321"),
             "cake_account_name": os.environ.get("CAKE_ACCOUNT_NAME", "CHU TAI KHOAN CAKE"),
-            "download_price_vnd": os.environ.get("DOWNLOAD_PRICE_VND", "5000"),  # 5.000đ / 1 tài liệu
+            "download_price_vnd": os.environ.get("DOWNLOAD_PRICE_VND", "5000"),
             "webhook_secret": default_webhook_secret,
             "gas_mailer_url": os.environ.get("GAS_MAILER_URL", ""),
             "smtp_host": os.environ.get("SMTP_HOST", "smtp.gmail.com"),
@@ -218,6 +251,20 @@ def init_database() -> None:
                 "INSERT OR IGNORE INTO system_settings (key, value) VALUES (?, ?)",
                 (k, str(v)),
             )
+    finally:
+        conn.close()
+
+
+def record_bank_sync_log(status: str, deposit_code: str, amount_vnd: int, detail: str) -> None:
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "INSERT INTO bank_sync_logs (status, deposit_code, amount_vnd, detail, created_at) VALUES (?, ?, ?, ?, ?)",
+            (status, deposit_code or "", int(amount_vnd or 0), detail[:300], int(time.time())),
+        )
+        conn.execute("DELETE FROM bank_sync_logs WHERE id NOT IN (SELECT id FROM bank_sync_logs ORDER BY id DESC LIMIT 50)")
+    except Exception:
+        pass
     finally:
         conn.close()
 
@@ -296,20 +343,14 @@ def get_current_user(request: Request) -> dict[str, Any]:
 def verify_csrf(request: Request, user: dict[str, Any]) -> None:
     header_csrf = request.headers.get("X-CSRF-Token", "").strip()
     if not header_csrf or not hmac.compare_digest(header_csrf, user["csrf_token"]):
-        raise HTTPException(status_code=403, detail="Lỗi xác thực bảo mật CSRF Token. Vui lòng tải lại trang.")
+        raise HTTPException(status_code=403, detail="Phiên làm việc đã thay đổi. Vui lòng tải lại trang web (F5) rồi thử lại.")
 
 
 def send_password_reset_email(to_email: str, username: str, reset_link: str) -> tuple[bool, str]:
-    """
-    Hỗ trợ 2 cơ chế gửi mail khôi phục mật khẩu:
-    1. Bắn qua Google Apps Script Web App (Miễn phí 100%, không cần cấu hình App Password phức tạp).
-    2. Gửi trực tiếp qua SMTP Gmail (nếu chủ web điền SMTP_USER & SMTP_PASS).
-    """
     cfg = get_all_settings()
     gas_mailer_url = cfg.get("gas_mailer_url", "").strip()
     webhook_secret = cfg.get("webhook_secret", "").strip()
 
-    # Ưu tiên 1: Gửi qua Google Apps Script doPost
     if gas_mailer_url and gas_mailer_url.startswith("https://script.google.com/"):
         try:
             payload = json.dumps(
@@ -328,13 +369,11 @@ def send_password_reset_email(to_email: str, username: str, reset_link: str) -> 
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=15) as resp:
-                resp_text = resp.read().decode("utf-8", errors="ignore")
-                logger.info("Đã gửi email khôi phục qua Google Apps Script cho %s: %s", to_email, resp_text)
+                resp.read()
                 return True, "google_apps_script"
         except Exception as exc:
-            logger.warning("Gửi mail qua GAS thất bại, chuyển sang kiểm tra SMTP: %s", exc)
+            logger.warning("Gửi mail qua Google Script chưa thành công: %s", exc)
 
-    # Ưu tiên 2: Gửi qua SMTP truyền thống
     smtp_user = cfg.get("smtp_user", "").strip()
     smtp_pass = cfg.get("smtp_pass", "").strip()
     smtp_host = cfg.get("smtp_host", "smtp.gmail.com").strip()
@@ -343,20 +382,20 @@ def send_password_reset_email(to_email: str, username: str, reset_link: str) -> 
     if smtp_user and smtp_pass:
         try:
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = "[Studocu Vault] Đặt lại mật khẩu tài khoản của bạn"
+            msg["Subject"] = "[Studocu Downloader 2027] Đặt lại mật khẩu của bạn"
             msg["From"] = smtp_user
             msg["To"] = to_email
             html_content = f"""
             <div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
-                <h2 style="color:#0284c7;margin-top:0;">Khôi phục mật khẩu Studocu Vault</h2>
+                <h2 style="color:#0061F2;margin-top:0;">Khôi phục mật khẩu</h2>
                 <p>Xin chào <b>{username}</b>,</p>
-                <p>Bạn vừa yêu cầu đặt lại mật khẩu. Nhấn vào nút bên dưới để tạo mật khẩu mới (hiệu lực 30 phút):</p>
+                <p>Bạn vừa yêu cầu đặt lại mật khẩu. Nhấn vào nút bên dưới để tạo mật khẩu mới (có hiệu lực trong 30 phút):</p>
                 <p style="margin:24px 0;">
-                    <a href="{reset_link}" style="background:#0284c7;color:#fff;padding:12px 22px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">
+                    <a href="{reset_link}" style="background:#0061F2;color:#fff;padding:12px 22px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">
                         Đổi mật khẩu mới
                     </a>
                 </p>
-                <p style="font-size:12px;color:#64748b;">Hoặc copy đường dẫn: {reset_link}</p>
+                <p style="font-size:12px;color:#64748b;">Hoặc mở đường dẫn: {reset_link}</p>
             </div>
             """
             msg.attach(MIMEText(html_content, "html", "utf-8"))
@@ -364,14 +403,12 @@ def send_password_reset_email(to_email: str, username: str, reset_link: str) -> 
                 server.starttls()
                 server.login(smtp_user, smtp_pass)
                 server.sendmail(smtp_user, [to_email], msg.as_string())
-            logger.info("Đã gửi email khôi phục mật khẩu qua SMTP cho %s", to_email)
             return True, "smtp"
         except Exception as exc:
-            logger.error("Lỗi gửi SMTP: %s", exc)
-            return False, f"Lỗi SMTP: {exc}"
+            logger.error("Lỗi gửi thư: %s", exc)
+            return False, "error"
 
-    logger.warning("Chưa cấu hình GAS Mailer URL hoặc SMTP. Link khôi phục của %s: %s", to_email, reset_link)
-    return False, "local_log_only"
+    return False, "not_configured"
 
 
 def credit_user_wallet_atomic(
@@ -380,13 +417,12 @@ def credit_user_wallet_atomic(
     bank_tx_id: str,
     description: str,
 ) -> dict[str, Any]:
-    """
-    Cộng tiền vào ví khách hàng đảm bảo chuẩn ACID & Idempotency (Chống cộng trùng giao dịch 100%).
-    """
-    if amount_vnd <= 0:
-        raise ValueError("Số tiền nạp phải lớn hơn 0đ.")
+    if amount_vnd < MIN_TOPUP_VND or amount_vnd > MAX_TOPUP_VND:
+        raise ValueError(f"Số tiền nạp phải từ {MIN_TOPUP_VND:,}đ đến {MAX_TOPUP_VND:,}đ.")
 
-    clean_code = deposit_code.strip().upper()
+    # Chuẩn hóa mã nạp tiền (ví dụ khách gõ "SDU 1001" hoặc "sdu1001" đều chuẩn thành "SDU1001")
+    m_code = re.search(r"(SDU)\s*([0-9]{4,10})", deposit_code.strip(), re.IGNORECASE)
+    clean_code = f"SDU{m_code.group(2)}" if m_code else deposit_code.strip().upper()
     clean_tx_id = bank_tx_id.strip()
     now = int(time.time())
 
@@ -394,7 +430,6 @@ def credit_user_wallet_atomic(
     try:
         conn.execute("BEGIN IMMEDIATE")
 
-        # 1. Kiểm tra Idempotency: Mã giao dịch ngân hàng này đã từng được xử lý chưa?
         existing_tx = conn.execute(
             "SELECT id, user_id, amount_vnd, balance_after_vnd FROM wallet_transactions WHERE reference_id = ?",
             (clean_tx_id,),
@@ -405,22 +440,21 @@ def credit_user_wallet_atomic(
                 "ok": True,
                 "status": "already_processed",
                 "tx_id": existing_tx["id"],
+                "deposit_code": clean_code,
                 "amount_vnd": existing_tx["amount_vnd"],
                 "balance_after_vnd": existing_tx["balance_after_vnd"],
             }
 
-        # 2. Tìm tài khoản người dùng theo mã nạp tiền (VD: SDU1001)
         user_row = conn.execute(
             "SELECT id, username, email, balance_vnd FROM users WHERE UPPER(deposit_code) = ?",
             (clean_code,),
         ).fetchone()
         if not user_row:
             conn.execute("ROLLBACK")
-            raise LookupError(f"Không tìm thấy người dùng có mã nạp tiền {clean_code}")
+            raise LookupError(f"Không tìm thấy tài khoản nào có mã nạp tiền {clean_code}")
 
         new_balance = int(user_row["balance_vnd"]) + int(amount_vnd)
 
-        # 3. Cập nhật số dư ví & ghi sổ cái giao dịch trong cùng 1 Transaction
         conn.execute(
             "UPDATE users SET balance_vnd = ?, total_deposited_vnd = total_deposited_vnd + ? WHERE id = ?",
             (new_balance, int(amount_vnd), user_row["id"]),
@@ -462,7 +496,7 @@ def credit_user_wallet_atomic(
 
 
 # ==============================================================================
-# 2. ENGINE TRÍCH XUẤT STUDOCU CHẤT LƯỢNG CAO (GIỮ NGUYÊN 100% LOGIC GỐC)
+# 2. BỘ TẢI TÀI LIỆU STUDOCU
 # ==============================================================================
 
 INSPECT_AND_CLEAN_JS = """
@@ -658,22 +692,20 @@ def parse_flexible_cookies(raw_input: str, default_domain: str = ".studocu.vn") 
         data = json.loads(text)
         if isinstance(data, dict) and "hotcleaner.com" in str(data.get("url", "")):
             raise ValueError(
-                "Bạn đang dùng bản 'Encrypted Backup' (mã hóa có mật khẩu) của tiện ích HotCleaner Cookie-Editor. "
-                "Cách khắc phục: Trong tiện ích Cookie-Editor, bỏ chọn password/encryption và chọn 'Export as JSON', "
-                "HOẶC nhấn F12 trên tab Studocu -> tab Network -> copy dòng 'Cookie:' dán thẳng vào đây!"
+                "Dữ liệu phiên đăng nhập này đang bị khóa mật khẩu. Vui lòng tắt mật khẩu khi xuất dữ liệu hoặc sao chép trực tiếp từ trình duyệt."
             )
         if isinstance(data, dict) and "cookies" in data and isinstance(data["cookies"], list):
             return normalize_cookies(data["cookies"])
         if isinstance(data, list):
             return normalize_cookies(data)
-        raise ValueError("JSON không chứa danh sach cookie hợp lệ.")
+        raise ValueError("Dữ liệu tài khoản Studocu không đúng định dạng.")
 
     if text.lower().startswith("cookie:"):
         text = text.split(":", 1)[1].strip()
 
     pairs = [p.strip() for p in text.split(";") if "=" in p]
     if not pairs:
-        raise ValueError("Không nhận diện được định dạng Cookie JSON hoặc chuỗi 'name=value; ...'")
+        raise ValueError("Không nhận diện được dữ liệu phiên đăng nhập Studocu.")
 
     raw_list: list[dict[str, Any]] = []
     for pair in pairs:
@@ -763,7 +795,7 @@ class ResilientBrowserEngine:
     async def ensure_browser(self) -> Browser:
         async with self._lock:
             if self._browser is None or not self._browser.is_connected():
-                logger.info("Khởi động trình duyệt Chromium Offscreen (chống WAF Access Blocked)...")
+                logger.info("Khởi động trình duyệt tải tài liệu...")
                 if self._playwright is None:
                     self._playwright = await async_playwright().start()
                 use_headless = os.environ.get("STUDOCU_FORCE_HEADLESS", "0") == "1"
@@ -782,9 +814,6 @@ class ResilientBrowserEngine:
                     )
                 except Exception as exc:
                     if "Executable doesn't exist" in str(exc):
-                        logger.warning(
-                            "Chưa tải binary Chromium của Playwright. Đang tự động chạy 'python -m playwright install chromium'..."
-                        )
                         subprocess.run(
                             [sys.executable, "-m", "playwright", "install", "chromium"],
                             check=True,
@@ -808,8 +837,13 @@ class ResilientBrowserEngine:
         sources: list[Path] = []
         if DEFAULT_COOKIES_FILE.exists():
             sources.append(DEFAULT_COOKIES_FILE)
-        for p in sorted(COOKIES_POOL_DIR.glob("*.json")):
-            sources.append(p)
+        # Đọc cả trong ổ cứng lưu trữ vĩnh viễn /app/data/cookie_pool và thư mục mặc định
+        seen_names: set[str] = set()
+        for folder in (persistent_cookie_dir, COOKIES_POOL_DIR):
+            for p in sorted(folder.glob("*.json")):
+                if p.name not in seen_names:
+                    seen_names.add(p.name)
+                    sources.append(p)
         return sources
 
     def pick_next_server_cookies(self) -> tuple[str, list[dict[str, Any]]]:
@@ -823,7 +857,7 @@ class ResilientBrowserEngine:
             raw = json.loads(chosen.read_text(encoding="utf-8"))
             return (chosen.name, normalize_cookies(raw))
         except Exception as exc:
-            logger.warning("Không đọc được file cookie %s: %s", chosen, exc)
+            logger.warning("Không đọc được file tài khoản %s: %s", chosen, exc)
             return ("invalid", [])
 
     @staticmethod
@@ -858,11 +892,20 @@ async def lifespan(app: FastAPI):
     await engine.shutdown()
 
 
-app = FastAPI(title="Studocu Vault - Cổng Tải Tài Liệu & Ví Thanh Toán Cake Bank", lifespan=lifespan)
+app = FastAPI(title="Studocu Downloader 2027", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 # ==============================================================================
-# 3. SCHEMAS & API XÁC THỰC (ĐĂNG KÝ, ĐĂNG NHẬP, QUÊN MẬT KHẨU, VÍ TIỀN)
+# 3. ĐĂNG KÝ, ĐĂNG NHẬP, QUÊN MẬT KHẨU & VÍ TIỀN
 # ==============================================================================
 
 class RegisterRequest(BaseModel):
@@ -873,7 +916,7 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    identifier: str  # Email hoặc Username
+    identifier: str
     password: str
 
 
@@ -912,15 +955,20 @@ class AdminBankSettingsRequest(BaseModel):
 class AdminManualTopupRequest(BaseModel):
     deposit_code: str
     amount_vnd: int
-    note: str = "Admin nạp/test thủ công"
+    note: str = "Cộng số dư trực tiếp"
 
 
-def set_auth_cookie(response: Response, raw_token: str) -> None:
+def set_auth_cookie(request: Request, response: Response, raw_token: str) -> None:
+    is_https = (
+        request.headers.get("x-forwarded-proto", "").lower() == "https"
+        or request.url.scheme == "https"
+    )
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=raw_token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
+        secure=is_https,
         samesite="lax",
         path="/",
     )
@@ -928,23 +976,23 @@ def set_auth_cookie(response: Response, raw_token: str) -> None:
 
 @app.post("/api/auth/register")
 async def api_register(req: RegisterRequest, request: Request, response: Response):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"register:{client_ip}", max_requests=8, window_seconds=60)
 
     email = req.email.strip().lower()
     username = req.username.strip()
 
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-        raise HTTPException(status_code=400, detail="Địa chỉ Email không hợp lệ.")
+        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ.")
     if not re.match(r"^[a-zA-Z0-9_.-]{3,28}$", username):
         raise HTTPException(
             status_code=400,
-            detail="Username phải từ 3-28 ký tự và chỉ chứa chữ cái, chữ số hoặc dấu gạch dưới (_).",
+            detail="Tên đăng nhập cần từ 3 đến 28 ký tự (chỉ dùng chữ cái không dấu, chữ số hoặc dấu gạch dưới).",
         )
     if len(req.password) < 6:
-        raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 6 ký tự.")
+        raise HTTPException(status_code=400, detail="Mật khẩu cần có ít nhất 6 ký tự.")
     if req.password != req.confirm_password:
-        raise HTTPException(status_code=400, detail="Mật khẩu và Xác nhận mật khẩu không trùng khớp.")
+        raise HTTPException(status_code=400, detail="Mật khẩu nhập lại không khớp.")
 
     pw_hash = hash_password(req.password)
     now = int(time.time())
@@ -960,10 +1008,9 @@ async def api_register(req: RegisterRequest, request: Request, response: Respons
         if dup:
             conn.execute("ROLLBACK")
             if dup["email"].lower() == email:
-                raise HTTPException(status_code=400, detail="Email này đã được đăng ký.")
-            raise HTTPException(status_code=400, detail="Username này đã có người sử dụng.")
+                raise HTTPException(status_code=400, detail="Email này đã được sử dụng.")
+            raise HTTPException(status_code=400, detail="Tên đăng nhập này đã có người dùng.")
 
-        # Tài khoản đầu tiên đăng ký trên hệ thống mặc định được cấp quyền Admin
         total_users = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
         is_admin = 1 if total_users == 0 else 0
 
@@ -975,23 +1022,22 @@ async def api_register(req: RegisterRequest, request: Request, response: Respons
             (username, email, pw_hash, temp_code, is_admin, now),
         )
         user_id = cur.lastrowid
-        # Tạo mã nạp tiền ngắn gọn, duy nhất cho từng ví (VD: SDU1001, SDU1002...)
         deposit_code = f"SDU{1000 + user_id}"
         conn.execute("UPDATE users SET deposit_code = ? WHERE id = ?", (deposit_code, user_id))
         conn.execute("COMMIT")
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
         try:
             conn.execute("ROLLBACK")
         except Exception:
             pass
-        raise HTTPException(status_code=500, detail=f"Không thể tạo tài khoản: {exc}")
+        raise HTTPException(status_code=500, detail="Không thể tạo tài khoản lúc này. Vui lòng thử lại.")
     finally:
         conn.close()
 
     raw_token, csrf_token = create_user_session(user_id, client_ip)
-    set_auth_cookie(response, raw_token)
+    set_auth_cookie(request, response, raw_token)
     return {
         "ok": True,
         "message": "Đăng ký tài khoản thành công!",
@@ -1009,7 +1055,7 @@ async def api_register(req: RegisterRequest, request: Request, response: Respons
 
 @app.post("/api/auth/login")
 async def api_login(req: LoginRequest, request: Request, response: Response):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"login:{client_ip}", max_requests=10, window_seconds=60)
 
     ident = req.identifier.strip()
@@ -1023,10 +1069,10 @@ async def api_login(req: LoginRequest, request: Request, response: Response):
         conn.close()
 
     if not user_row or not verify_password(req.password, user_row["password_hash"]):
-        raise HTTPException(status_code=401, detail="Tài khoản hoặc mật khẩu không chính xác.")
+        raise HTTPException(status_code=401, detail="Tên đăng nhập hoặc mật khẩu chưa đúng.")
 
     raw_token, csrf_token = create_user_session(user_row["id"], client_ip)
-    set_auth_cookie(response, raw_token)
+    set_auth_cookie(request, response, raw_token)
     return {
         "ok": True,
         "message": "Đăng nhập thành công!",
@@ -1058,7 +1104,7 @@ async def api_logout(request: Request, response: Response):
 
 @app.post("/api/auth/forgot-password")
 async def api_forgot_password(req: ForgotPasswordRequest, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"forgot:{client_ip}", max_requests=5, window_seconds=60)
 
     email = req.email.strip().lower()
@@ -1066,10 +1112,9 @@ async def api_forgot_password(req: ForgotPasswordRequest, request: Request):
     try:
         user_row = conn.execute("SELECT id, username, email FROM users WHERE email = ?", (email,)).fetchone()
         if not user_row:
-            # Trả về thông báo chung để chống dò quét email
             return {
                 "ok": True,
-                "message": "Nếu email tồn tại trong hệ thống, link đặt lại mật khẩu đã được gửi vào hộp thư của bạn.",
+                "message": "Nếu email này đã đăng ký, đường dẫn đặt lại mật khẩu đã được gửi tới hộp thư của bạn.",
             }
 
         raw_reset_token = secrets.token_urlsafe(32)
@@ -1085,34 +1130,40 @@ async def api_forgot_password(req: ForgotPasswordRequest, request: Request):
     finally:
         conn.close()
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = get_public_base_url(request)
     reset_link = f"{base_url}/?reset_token={raw_reset_token}"
     sent_ok, delivery_method = send_password_reset_email(user_row["email"], user_row["username"], reset_link)
+
+    # Bảo mật: Chỉ trả trực tiếp link khôi phục trên màn hình nếu đang chạy thử trên máy cá nhân (localhost)
+    is_localhost = any(h in base_url for h in ("127.0.0.1", "localhost"))
 
     resp_data: dict[str, Any] = {
         "ok": True,
         "delivery_method": delivery_method,
         "message": (
-            "Đã gửi link đổi mật khẩu về Email của bạn! Vui lòng kiểm tra hộp thư đến (hoặc mục Spam)."
+            "Đã gửi đường dẫn đổi mật khẩu về email của bạn. Vui lòng kiểm tra hộp thư đến hoặc thư rác."
             if sent_ok
-            else "Đã tạo link khôi phục mật khẩu. (Chế độ Local/Chưa kết nối GAS Mailer: Bấm trực tiếp vào link khôi phục bên dưới)."
+            else (
+                "Đã tạo đường dẫn đổi mật khẩu bên dưới."
+                if is_localhost
+                else "Hệ thống gửi thư đang được bảo trì. Vui lòng liên hệ quản trị viên để được hỗ trợ đặt lại mật khẩu."
+            )
         ),
     }
-    if not sent_ok:
-        # Hỗ trợ chủ web / khách test ngay trên localhost khi chưa gắn URL Google Apps Script Mailer
+    if not sent_ok and is_localhost:
         resp_data["dev_reset_link"] = reset_link
     return resp_data
 
 
 @app.post("/api/auth/reset-password")
 async def api_reset_password(req: ResetPasswordRequest, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"reset:{client_ip}", max_requests=6, window_seconds=60)
 
     if len(req.new_password) < 6:
-        raise HTTPException(status_code=400, detail="Mật khẩu mới phải từ 6 ký tự trở lên.")
+        raise HTTPException(status_code=400, detail="Mật khẩu mới cần có ít nhất 6 ký tự.")
     if req.new_password != req.confirm_password:
-        raise HTTPException(status_code=400, detail="Mật khẩu mới và Xác nhận mật khẩu không khớp.")
+        raise HTTPException(status_code=400, detail="Mật khẩu mới nhập lại không khớp.")
 
     token_hash = hashlib.sha256(req.token.strip().encode("utf-8")).hexdigest()
     now = int(time.time())
@@ -1128,24 +1179,23 @@ async def api_reset_password(req: ResetPasswordRequest, request: Request):
             conn.execute("ROLLBACK")
             raise HTTPException(
                 status_code=400,
-                detail="Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn (30 phút). Vui lòng yêu cầu link mới.",
+                detail="Đường dẫn đổi mật khẩu đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu gửi lại.",
             )
 
         new_hash = hash_password(req.new_password)
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, row["user_id"]))
         conn.execute("UPDATE password_resets SET used = 1 WHERE token_hash = ?", (token_hash,))
-        # Thu hồi toàn bộ phiên đăng nhập cũ để bảo mật tuyệt đối sau khi đổi mật khẩu
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["user_id"],))
         conn.execute("COMMIT")
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
         conn.execute("ROLLBACK")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail="Không thể đổi mật khẩu lúc này. Vui lòng thử lại.")
     finally:
         conn.close()
 
-    return {"ok": True, "message": "Đổi mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ."}
+    return {"ok": True, "message": "Đổi mật khẩu thành công! Bạn có thể đăng nhập ngay bây giờ."}
 
 
 @app.get("/api/auth/me")
@@ -1217,7 +1267,7 @@ async def api_auth_me(request: Request):
 
 
 # ==============================================================================
-# 4. WEBHOOK NGÂN HÀNG CAKE (GOOGLE APPS SCRIPT) & QUẢN TRỊ ADMIN
+# 4. NHẬN THÔNG BÁO CHUYỂN KHOẢN TỰ ĐỘNG TỪ NGÂN HÀNG CAKE & QUẢN LÝ
 # ==============================================================================
 
 @app.post("/api/webhook/cake-gas")
@@ -1227,11 +1277,7 @@ async def api_webhook_cake_gas(
     x_cake_signature: str | None = Header(default=None),
     x_webhook_secret: str | None = Header(default=None),
 ):
-    """
-    Endpoint bảo mật nhận thông báo chuyển khoản ngân hàng Cake từ Google Apps Script.
-    Xác thực chữ ký HMAC-SHA256 hoặc khóa bí mật, chống giả mạo và chống cộng tiền trùng lặp (Idempotent).
-    """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     check_rate_limit(f"webhook:{client_ip}", max_requests=60, window_seconds=60)
 
     raw_bytes = await request.body()
@@ -1240,14 +1286,13 @@ async def api_webhook_cake_gas(
     secret = cfg.get("webhook_secret", "").strip()
 
     if not secret:
-        raise HTTPException(status_code=500, detail="Webhook secret chưa được khởi tạo.")
+        raise HTTPException(status_code=500, detail="Chưa khởi tạo mã kết nối.")
 
-    # Xác thực chữ ký HMAC-SHA256 (Ưu tiên) hoặc X-Webhook-Secret
     verified = False
     if x_cake_timestamp and x_cake_signature:
         try:
             ts_int = int(x_cake_timestamp)
-            if abs(int(time.time()) - ts_int) <= 600:  # Chống Replay Attack quá 10 phút
+            if abs(int(time.time()) - ts_int) <= 900:
                 expected_sig = hmac.new(
                     secret.encode("utf-8"),
                     f"{x_cake_timestamp}.{raw_str}".encode("utf-8"),
@@ -1263,64 +1308,117 @@ async def api_webhook_cake_gas(
             verified = True
 
     if not verified:
-        logger.warning("Từ chối request Webhook Cake không hợp lệ từ IP %s", client_ip)
-        raise HTTPException(status_code=403, detail="Chữ ký bảo mật HMAC hoặc Webhook Secret không hợp lệ.")
+        record_bank_sync_log("SAI_MA_BAO_MAT", "", 0, f"Mã kết nối trong Google Script chưa khớp với trang Quản lý (IP: {client_ip})")
+        raise HTTPException(status_code=403, detail="Mã kết nối tự động không khớp.")
 
     try:
         payload = json.loads(raw_str)
     except Exception:
-        raise HTTPException(status_code=400, detail="Payload JSON không hợp lệ.")
+        record_bank_sync_log("LOI_DU_LIEU", "", 0, "Dữ liệu gửi về không đúng định dạng")
+        raise HTTPException(status_code=400, detail="Dữ liệu không hợp lệ.")
 
-    deposit_code = str(payload.get("deposit_code", "")).strip().upper()
+    raw_code = str(payload.get("deposit_code", "")).strip()
     content_text = str(payload.get("content", "")).strip()
 
-    if not deposit_code and content_text:
-        m = re.search(r"\b(SDU[A-Z0-9]{3,12})\b", content_text, re.IGNORECASE)
+    deposit_code = ""
+    for candidate in (raw_code, content_text):
+        m = re.search(r"(SDU)\s*([0-9]{4,10})", candidate, re.IGNORECASE)
         if m:
-            deposit_code = m.group(1).upper()
+            deposit_code = f"SDU{m.group(2)}"
+            break
 
     if not deposit_code:
-        raise HTTPException(status_code=400, detail="Không tìm thấy mã nạp tiền (SDU...) trong giao dịch.")
+        record_bank_sync_log("KHONG_CO_MA_NAP", "", 0, f"Không tìm thấy mã SDU... trong nội dung: {content_text[:120]}")
+        raise HTTPException(status_code=400, detail="Không tìm thấy mã nạp tiền trong nội dung chuyển khoản.")
 
     try:
-        amount_vnd = int(payload.get("amount", 0))
+        raw_amount = str(payload.get("amount", "0")).replace(",", "").replace(".", "").strip()
+        amount_vnd = int(raw_amount)
     except (TypeError, ValueError):
+        record_bank_sync_log("SAI_SO_TIEN", deposit_code, 0, "Không đọc được số tiền chuyển khoản")
         raise HTTPException(status_code=400, detail="Số tiền giao dịch không hợp lệ.")
 
-    if amount_vnd < 1000:
-        raise HTTPException(status_code=400, detail="Số tiền nạp tối thiểu là 1.000đ.")
+    if amount_vnd < MIN_TOPUP_VND or amount_vnd > MAX_TOPUP_VND:
+        record_bank_sync_log("SO_TIEN_KHONG_HOP_LE", deposit_code, amount_vnd, f"Số tiền {amount_vnd}đ nằm ngoài phạm vi cho phép")
+        raise HTTPException(status_code=400, detail=f"Số tiền nạp cần từ {MIN_TOPUP_VND:,}đ trở lên.")
 
     bank_tx_id = str(payload.get("bank_tx_id", "")).strip()
     if not bank_tx_id:
-        bank_tx_id = "GAS_" + hashlib.sha256(raw_bytes).hexdigest()[:24]
+        bank_tx_id = "CAKE_" + hashlib.sha256(raw_bytes).hexdigest()[:24]
 
     try:
         result = credit_user_wallet_atomic(
             deposit_code=deposit_code,
             amount_vnd=amount_vnd,
             bank_tx_id=bank_tx_id,
-            description=f"Nạp tự động Cake Bank ({bank_tx_id})",
+            description="Nạp tiền qua ngân hàng Cake",
         )
-        logger.info("Webhook Cake Bank xử lý thành công: %s", result)
+        if result.get("status") == "credited":
+            record_bank_sync_log(
+                "THANH_CONG",
+                deposit_code,
+                amount_vnd,
+                f"Đã cộng +{amount_vnd:,}đ vào tài khoản {result.get('username')} (Mã: {deposit_code})",
+            )
+        else:
+            record_bank_sync_log(
+                "DA_CONG_TRUOC_DO",
+                deposit_code,
+                amount_vnd,
+                f"Giao dịch này đã được cộng tiền trước đó (Mã: {deposit_code})",
+            )
         return result
     except LookupError as exc:
+        record_bank_sync_log("KHONG_TIM_THAY_KHACH", deposit_code, amount_vnd, str(exc))
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
-        logger.error("Lỗi xử lý Webhook Cake: %s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+        record_bank_sync_log("LOI_HE_THONG", deposit_code, amount_vnd, str(exc))
+        raise HTTPException(status_code=500, detail="Lỗi xử lý giao dịch.")
 
 
 @app.get("/api/admin/config")
 async def api_admin_get_config(request: Request):
     user = get_current_user(request)
     if not user["is_admin"]:
-        raise HTTPException(status_code=403, detail="Chỉ tài khoản Quản trị viên (Admin) mới có quyền truy cập.")
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền truy cập mục này.")
     cfg = get_all_settings()
-    gas_code = GAS_TEMPLATE_FILE.read_text(encoding="utf-8") if GAS_TEMPLATE_FILE.exists() else ""
+
+    conn = get_db_connection()
+    try:
+        users_rows = conn.execute(
+            """
+            SELECT id, username, email, deposit_code, balance_vnd, total_deposited_vnd, created_at
+            FROM users
+            ORDER BY id DESC
+            LIMIT 50
+            """
+        ).fetchall()
+        logs_rows = conn.execute(
+            """
+            SELECT id, status, deposit_code, amount_vnd, detail, created_at
+            FROM bank_sync_logs
+            ORDER BY id DESC
+            LIMIT 25
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    public_settings = {
+        "cake_bank_bin": cfg.get("cake_bank_bin", "546034"),
+        "cake_bank_name": cfg.get("cake_bank_name", "CAKE by VPBank"),
+        "cake_account_no": cfg.get("cake_account_no", ""),
+        "cake_account_name": cfg.get("cake_account_name", ""),
+        "download_price_vnd": cfg.get("download_price_vnd", "5000"),
+        "gas_mailer_url": cfg.get("gas_mailer_url", ""),
+        "webhook_secret": cfg.get("webhook_secret", ""),
+        "cookie_pool_count": len(engine.list_cookie_sources()),
+    }
     return {
         "ok": True,
-        "settings": cfg,
-        "gas_script_template": gas_code,
+        "settings": public_settings,
+        "users": [dict(r) for r in users_rows],
+        "bank_logs": [dict(r) for r in logs_rows],
     }
 
 
@@ -1328,11 +1426,11 @@ async def api_admin_get_config(request: Request):
 async def api_admin_save_config(req: AdminBankSettingsRequest, request: Request):
     user = get_current_user(request)
     if not user["is_admin"]:
-        raise HTTPException(status_code=403, detail="Chỉ tài khoản Quản trị viên (Admin) mới có quyền thay đổi.")
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền thay đổi cài đặt.")
     verify_csrf(request, user)
 
-    if req.download_price_vnd < 0:
-        raise HTTPException(status_code=400, detail="Giá tải tài liệu không được âm.")
+    if req.download_price_vnd < 0 or req.download_price_vnd > 10_000_000:
+        raise HTTPException(status_code=400, detail="Giá tải mỗi tài liệu không hợp lệ.")
 
     update_settings(
         {
@@ -1342,18 +1440,16 @@ async def api_admin_save_config(req: AdminBankSettingsRequest, request: Request)
             "cake_account_name": req.cake_account_name.strip().upper(),
             "download_price_vnd": str(req.download_price_vnd),
             "gas_mailer_url": req.gas_mailer_url.strip(),
-            "smtp_user": req.smtp_user.strip(),
-            "smtp_pass": req.smtp_pass.strip(),
         }
     )
-    return {"ok": True, "message": "Đã lưu cấu hình Ngân hàng Cake & Giá tải tài liệu!"}
+    return {"ok": True, "message": "Đã lưu thông tin ngân hàng Cake và phí tải tài liệu!"}
 
 
 @app.post("/api/admin/manual-topup")
 async def api_admin_manual_topup(req: AdminManualTopupRequest, request: Request):
     user = get_current_user(request)
     if not user["is_admin"]:
-        raise HTTPException(status_code=403, detail="Chỉ Admin mới có quyền cộng số dư thủ công.")
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền cộng tiền.")
     verify_csrf(request, user)
 
     tx_id = f"ADMIN_{int(time.time())}_{secrets.token_hex(4)}"
@@ -1362,7 +1458,13 @@ async def api_admin_manual_topup(req: AdminManualTopupRequest, request: Request)
             deposit_code=req.deposit_code,
             amount_vnd=req.amount_vnd,
             bank_tx_id=tx_id,
-            description=req.note.strip() or "Admin nạp tiền",
+            description=req.note.strip() or "Quản trị viên cộng tiền",
+        )
+        record_bank_sync_log(
+            "CONG_THU_CONG",
+            res["deposit_code"],
+            req.amount_vnd,
+            f"Quản trị viên đã cộng +{req.amount_vnd:,}đ cho tài khoản {res['username']} ({res['deposit_code']})",
         )
         return res
     except LookupError as exc:
@@ -1372,7 +1474,7 @@ async def api_admin_manual_topup(req: AdminManualTopupRequest, request: Request)
 
 
 # ==============================================================================
-# 5. API TẢI TÀI LIỆU STUDOCU CÓ KHẤU TRỪ SỐ DƯ VÍ AN TOÀN (ATOMIC DEDUCTION)
+# 5. TẢI TÀI LIỆU STUDOCU & KHẤU TRỪ SỐ DƯ VÍ AN TOÀN
 # ==============================================================================
 
 @app.get("/api/health")
@@ -1385,11 +1487,8 @@ async def api_health():
         "status": "healthy" if browser_ok else "recovering",
         "browser_connected": browser_ok,
         "cookie_pool_count": len(sources),
-        "cookie_files": [p.name for p in sources],
-        "max_concurrency": MAX_CONCURRENT_JOBS,
         "cached_pdfs": len(cached_pdfs),
         "total_exported": engine.total_exported,
-        "total_cache_hits": engine.total_cache_hits,
         "download_price_vnd": int(cfg.get("download_price_vnd", "5000") or 5000),
     }
 
@@ -1398,18 +1497,19 @@ async def api_health():
 async def api_add_cookie_to_pool(req: CookiePoolUploadRequest, request: Request):
     user = get_current_user(request)
     if not user["is_admin"]:
-        raise HTTPException(status_code=403, detail="Chỉ Admin mới có quyền cập nhật Cookie Pool của Server.")
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền thêm tài khoản Studocu.")
     verify_csrf(request, user)
 
     safe_label = re.sub(r"[^a-zA-Z0-9_-]", "_", req.account_label.strip()) or "account"
     try:
         normalized = parse_flexible_cookies(req.cookies_json)
         if not normalized:
-            raise ValueError("Không tìm thấy cookie hợp lệ.")
+            raise ValueError("Dữ liệu phiên đăng nhập trống hoặc không hợp lệ.")
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    target_path = COOKIES_POOL_DIR / f"{safe_label}.json"
+    # Lưu trực tiếp vào ổ đĩa bền vững /app/data/cookie_pool để không bị mất khi cập nhật web
+    target_path = persistent_cookie_dir / f"{safe_label}.json"
     target_path.write_text(json.dumps(normalized, indent=2, ensure_ascii=False), encoding="utf-8")
     return {
         "ok": True,
@@ -1420,10 +1520,6 @@ async def api_add_cookie_to_pool(req: CookiePoolUploadRequest, request: Request)
 
 
 async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any]:
-    """
-    Hàm lõi trích xuất PDF + Word (.docx) từ Studocu bằng Chromium Offscreen.
-    Chỉ được gọi sau khi đã kiểm tra số dư ví của khách hàng.
-    """
     cookie_source_name = "none"
     cookie_list: list[dict[str, Any]] = []
     if req.cookies_json and req.cookies_json.strip():
@@ -1468,13 +1564,13 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
                     await context.add_cookies(cookie_list)
 
                 page = await context.new_page()
-                logger.info("[Preview Attempt %d] Đang tải Studocu: %s (cookie=%s)", attempt, req.url, cookie_source_name)
+                logger.info("[Lần thử %d] Đang tải tài liệu: %s", attempt, req.url)
                 await page.goto(req.url.strip(), wait_until="domcontentloaded", timeout=60000)
 
                 page_title = await page.title()
                 if "Access Blocked" in page_title or "Just a moment" in page_title:
                     raise RuntimeError(
-                        f"WAF Studocu tạm chặn request (Title: {page_title}). Hãy cập nhật Cookie có cf_clearance mới nhất."
+                        "Hệ thống Studocu đang tạm giới hạn truy cập. Quản trị viên vui lòng làm mới tài khoản kết nối Studocu."
                     )
 
                 await page.wait_for_selector("div[data-page-index], .pf, #page-container", timeout=35000)
@@ -1516,7 +1612,7 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
                 if info["pages"] == 0:
                     raise HTTPException(
                         status_code=422,
-                        detail="Không tìm thấy trang tài liệu (.pf / div[data-page-index]) trên URL này.",
+                        detail="Không tìm thấy nội dung tài liệu trên đường dẫn này. Vui lòng kiểm tra lại đường dẫn.",
                     )
 
                 await page.emulate_media(media="screen")
@@ -1575,7 +1671,7 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
                 raise
             except Exception as exc:
                 last_error = exc
-                logger.warning("Lỗi khi tạo xem trước (attempt %d): %s", attempt, exc)
+                logger.warning("Lỗi tải tài liệu (lần %d): %s", attempt, exc)
                 await asyncio.sleep(1.5)
             finally:
                 if context:
@@ -1586,28 +1682,28 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
 
         raise HTTPException(
             status_code=500,
-            detail=f"Không thể tải tài liệu sau 2 lần thử. Bạn KHÔNG bị trừ tiền. Chi tiết: {last_error}",
+            detail=f"Chưa thể tải tài liệu lúc này (Ví của bạn KHÔNG bị trừ tiền). Lý do: {last_error}",
         )
 
 
 @app.post("/api/preview")
 async def api_preview_document(req: PreviewRequest, request: Request):
-    """
-    Xử lý tải tài liệu Studocu có bảo vệ bằng Ví tiền:
-    1. Bắt buộc đăng nhập & xác thực CSRF.
-    2. Nếu tài liệu này user đã mua trước đó -> Cho phép tải lại MIỄN PHÍ (0đ).
-    3. Nếu chưa mua -> Kiểm tra số dư >= giá tải. Nếu thiếu tiền -> Báo lỗi 402 yêu cầu nạp ví Cake Bank.
-    4. Tải & xuất file thành công mới trừ tiền trong DB (nếu Studocu lỗi -> Không trừ tiền của khách).
-    """
     user = get_current_user(request)
     verify_csrf(request, user)
+    check_rate_limit(f"download_user:{user['id']}", max_requests=12, window_seconds=60)
 
     clean_url = req.url.strip()
     parsed = urlparse(clean_url)
-    if "studocu." not in parsed.netloc.lower():
+    host = parsed.netloc.lower()
+    if parsed.scheme not in ("http", "https") or not (
+        host == "studocu.vn"
+        or host.endswith(".studocu.vn")
+        or host == "studocu.com"
+        or host.endswith(".studocu.com")
+    ):
         raise HTTPException(
             status_code=400,
-            detail="URL phải thuộc studocu.vn hoặc studocu.com (ví dụ: https://www.studocu.vn/vn/document/...)",
+            detail="Vui lòng dán đúng đường dẫn tài liệu từ studocu.vn hoặc studocu.com.",
         )
 
     cfg = get_all_settings()
@@ -1631,16 +1727,14 @@ async def api_preview_document(req: PreviewRequest, request: Request):
         raise HTTPException(
             status_code=402,
             detail=(
-                f"Số dư ví không đủ để tải tài liệu (Số dư hiện tại: {current_balance:,}đ, "
-                f"Phí tải: {price_vnd:,}đ). Vui lòng nạp thêm qua cổng Cake Bank!"
+                f"Số dư ví của bạn hiện là {current_balance:,}đ (Phí tải: {price_vnd:,}đ). "
+                f"Vui lòng nạp thêm tiền vào ví để tải tài liệu này."
             ),
         )
 
-    # Thực hiện trích xuất tài liệu Studocu
     meta = await render_or_fetch_studocu_document(req)
     actual_doc_id = meta["doc_id"]
 
-    # Khấu trừ số dư Atomic sau khi file PDF & Word đã sẵn sàng 100%
     now = int(time.time())
     conn = get_db_connection()
     try:
@@ -1661,7 +1755,7 @@ async def api_preview_document(req: PreviewRequest, request: Request):
                 conn.execute("ROLLBACK")
                 raise HTTPException(
                     status_code=402,
-                    detail="Số dư ví không đủ tại thời điểm thanh toán. Vui lòng nạp thêm tiền vào ví.",
+                    detail="Số dư ví không đủ để hoàn tất thanh toán. Vui lòng nạp thêm tiền vào ví.",
                 )
             charged_vnd = price_vnd
             new_balance = bal - charged_vnd
@@ -1702,12 +1796,12 @@ async def api_preview_document(req: PreviewRequest, request: Request):
         conn.execute("COMMIT")
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
         try:
             conn.execute("ROLLBACK")
         except Exception:
             pass
-        raise HTTPException(status_code=500, detail=f"Lỗi giao dịch ví: {exc}")
+        raise HTTPException(status_code=500, detail="Không thể xử lý giao dịch lúc này. Vui lòng thử lại.")
     finally:
         conn.close()
 
@@ -1724,9 +1818,6 @@ async def api_get_file(
     fmt: str = Query("auto", pattern="^(auto|pdf|docx)$"),
     inline: int = Query(0),
 ):
-    """
-    Chỉ cho phép người dùng đã đăng nhập và đã mở khóa (thanh toán) tài liệu `doc_id` tải xuống file.
-    """
     user = get_current_user(request)
     safe_id = re.sub(r"[^a-zA-Z0-9_-]", "", doc_id)
 
@@ -1742,12 +1833,12 @@ async def api_get_file(
     if not unlocked and not user["is_admin"]:
         raise HTTPException(
             status_code=403,
-            detail="Bạn chưa mở khóa tài liệu này. Vui lòng dán link và bấm Tải tài liệu bằng số dư ví.",
+            detail="Bạn chưa mở khóa tài liệu này. Vui lòng dán đường dẫn và bấm Tải tài liệu.",
         )
 
     meta_path = CACHE_DIR / f"{safe_id}.json"
     if not meta_path.exists():
-        raise HTTPException(status_code=404, detail="Phiên lưu trữ tài liệu đã hết hạn, vui lòng tải lại link(0đ).")
+        raise HTTPException(status_code=404, detail="Bản lưu tạm đã hết hạn, bạn hãy dán lại link để tải lại miễn phí (0đ).")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     target_fmt = meta.get("detected_format", "pdf") if fmt == "auto" else fmt
@@ -1762,7 +1853,7 @@ async def api_get_file(
         ext = "pdf"
 
     if not file_path.exists():
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy file .{ext} trong bộ nhớ đệm.")
+        raise HTTPException(status_code=404, detail="Tệp tài liệu đã hết thời gian lưu tạm, bạn hãy dán lại link để tải lại miễn phí (0đ).")
 
     filename = f"{meta.get('safe_filename', safe_id)}.{ext}"
     disposition = "inline" if inline == 1 else "attachment"
@@ -1773,10 +1864,6 @@ async def api_get_file(
         content_disposition_type=disposition,
     )
 
-
-# ==============================================================================
-# 6. GIAO DIỆN FRONTEND HIỆN ĐẠI (HERO BAR -> REDIRECT ĐĂNG KÝ -> VÍ CAKE BANK)
-# ==============================================================================
 
 @app.get("/", response_class=HTMLResponse)
 async def index():

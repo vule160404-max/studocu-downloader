@@ -1,58 +1,58 @@
 /**
- * GOOGLE APPS SCRIPT (GAS) - TỰ ĐỘNG BẮN THÔNG TIN CHUYỂN KHOẢN NGÂN HÀNG CAKE VÀ GỬI EMAIL KHÔI PHỤC MẬT KHẨU
- * ============================================================================================================
- * Cách dùng:
- * 1. Truy cập https://script.google.com/ -> Tạo Dự án mới (New Project).
- * 2. Dán toàn bộ đoạn code này vào file Code.gs.
- * 3. Thay đổi 2 biến cấu hình bên dưới:
- *    - BACKEND_WEBHOOK_URL: Địa chỉ public server của bạn (VD: https://ten-mien-cua-ban.com/api/webhook/cake-gas)
- *    - WEBHOOK_SECRET: Mã bí mật trùng khớp với biến CAKE_WEBHOOK_SECRET trên Server (lấy trong trang Admin)
- * 4. Tạo Trigger tự động quét Email Cake Bank mỗi 1 phút:
- *    - Nhìn thanh bên trái chọn biểu tượng Đồng hồ (Triggers / Kích hoạt) -> "+ Add Trigger" (Thêm trình kích hoạt).
- *    - Choose which function to run: scanCakeBankEmails
- *    - Select event source: Time-driven (Theo thời gian) -> Minutes timer -> Every minute (Mỗi phút).
- * 5. (Tùy chọn) Để dùng Google Apps Script làm cổng gửi mail Quên mật khẩu miễn phí 100%:
- *    - Bấm nút "Deploy" (Triển khai) ở góc phải trên -> "New deployment" (Triển khai mới).
- *    - Chọn loại "Web app", Execute as: "Me", Who has access: "Anyone" -> Bấm Deploy -> Copy URL Web App dán vào mục GAS Mailer URL trên Admin Server.
+ * ĐỒNG BỘ TIỀN CHUYỂN KHOẢN NGÂN HÀNG CAKE & GỬI THƯ ĐỔI MẬT KHẨU
+ * ================================================================
+ * Bạn chỉ cần sửa đúng 2 dòng bên dưới:
+ * 1. LINK_WEB_CUA_BAN: Địa chỉ trang web của bạn (chỉ cần dán link gốc, ví dụ: https://studocu-vault-web-production.up.railway.app)
+ * 2. MA_BAO_MAT: Copy từ ô "Mã kết nối tự động" trong mục Quản lý (Admin) trên web của bạn.
  */
 
-const BACKEND_WEBHOOK_URL = "https://YOUR_DOMAIN_OR_TUNNEL_URL/api/webhook/cake-gas";
-const WEBHOOK_SECRET = "CHANGE_ME_TO_YOUR_SERVER_WEBHOOK_SECRET";
+const LINK_WEB_CUA_BAN = "https://THAY_LINK_WEB_CUA_BAN_VAO_DAY";
+const MA_BAO_MAT = "THAY_MA_KET_NOI_TRONG_TRANG_ADMIN_VAO_DAY";
 
-// Từ khóa tìm kiếm email thông báo biến động số dư từ ngân hàng Cake by VPBank
-const CAKE_SEARCH_QUERY = 'is:unread (from:cake.vn OR from:vpbank.com.vn OR subject:"Cake" OR "CAKE" OR "SDU") newer_than:2d';
+function getWebhookEndpoint() {
+  let u = (LINK_WEB_CUA_BAN || "").trim().replace(/\/+$/, "");
+  if (!u.endsWith("/api/webhook/cake-gas")) {
+    u = u + "/api/webhook/cake-gas";
+  }
+  return u;
+}
 
 /**
- * Hàm 1: Tự động quét Gmail tìm thông báo nhận tiền từ Cake by VPBank và bắn Webhook HMAC-SHA256 về Server
+ * Hàm 1: Tự động kiểm tra hộp thư Gmail để tìm thông báo nhận tiền có mã nạp SDU...
  */
 function scanCakeBankEmails() {
-  const threads = GmailApp.search(CAKE_SEARCH_QUERY, 0, 20);
+  // Tìm tất cả email trong 3 ngày gần nhất có chứa chữ "SDU" hoặc từ ngân hàng Cake/VPBank
+  const query = '(SDU OR from:cake.vn OR from:vpbank.com.vn OR subject:"Cake" OR subject:"CAKE") newer_than:3d';
+  const threads = GmailApp.search(query, 0, 25);
   if (!threads || threads.length === 0) {
+    Logger.log("Không tìm thấy email thông báo chuyển khoản nào trong 3 ngày qua.");
     return;
   }
+
+  const endpoint = getWebhookEndpoint();
 
   for (let i = 0; i < threads.length; i++) {
     const messages = threads[i].getMessages();
     for (let j = 0; j < messages.length; j++) {
       const msg = messages[j];
-      if (!msg.isUnread()) continue;
-
       const subject = msg.getSubject() || "";
-      const plainBody = msg.getPlainBody() || msg.getBody().replace(/<[^>]+>/g, " ");
+      const htmlBody = msg.getBody() || "";
+      const plainBody = (msg.getPlainBody() || "") + "\n" + htmlBody.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ");
       const fullText = subject + "\n" + plainBody;
 
-      // 1. Tìm mã nạp tiền định danh ví (Ví dụ: SDU1001, SDU2048...)
-      const codeMatch = fullText.match(/\b(SDU[A-Z0-9]{3,12})\b/i);
+      // 1. Tìm mã nạp tiền của khách (Chấp nhận cả viết dính như TKSDU1001, SDU1001, hoặc có dấu cách SDU 1001)
+      const codeMatch = fullText.match(/(SDU)\s*([0-9]{4,10})/i);
       if (!codeMatch) {
         continue;
       }
-      const depositCode = codeMatch[1].toUpperCase();
+      const depositCode = "SDU" + codeMatch[2].toUpperCase();
 
-      // 2. Bóc tách số tiền cộng vào tài khoản (Hỗ trợ định dạng +50,000 VND, +50.000đ, Số tiền: 50,000 VND)
+      // 2. Bỏ qua các email thông báo trừ tiền (chuyển tiền đi) nếu có dấu trừ rõ ràng trước số tiền
+      // Bóc tách số tiền chuyển khoản vào (hỗ trợ: +10,000 đ, +10.000 VND, Số tiền: 10.000 VND, 10,000VND...)
       let amount = 0;
       const amountPatterns = [
-        /[+＋]\s*([\d.,]+)\s*(?:VND|VNĐ|đ|d)\b/i,
-        /(?:Số tiền|So tien|Amount|Giá trị|Gia tri|Cộng|Cong)[^0-9+]{0,25}[+＋]?\s*([\d.,]+)\s*(?:VND|VNĐ|đ|d)?/i,
+        /[+＋]\s*([\d]{1,3}(?:[.,\s]\d{3})+|\d{4,9})\s*(?:VND|VNĐ|đ|d)\b/i,
+        /(?:Số tiền|So tien|Số tiền giao dịch|Amount|Giá trị|Cộng|Nhận)[^0-9+-]{0,35}[+＋]?\s*([\d]{1,3}(?:[.,\s]\d{3})+|\d{4,9})\s*(?:VND|VNĐ|đ|d)?/i,
         /\b([\d]{1,3}(?:[.,]\d{3})+)\s*(?:VND|VNĐ|đ)\b/i
       ];
 
@@ -61,7 +61,7 @@ function scanCakeBankEmails() {
         if (m && m[1]) {
           const digitsOnly = m[1].replace(/[.,\s]/g, "");
           const parsed = parseInt(digitsOnly, 10);
-          if (!isNaN(parsed) && parsed >= 1000) {
+          if (!isNaN(parsed) && parsed >= 1000 && parsed <= 500000000) {
             amount = parsed;
             break;
           }
@@ -69,33 +69,34 @@ function scanCakeBankEmails() {
       }
 
       if (amount < 1000) {
+        Logger.log("Tìm thấy mã " + depositCode + " nhưng không đọc được số tiền trong email: " + subject);
         continue;
       }
 
-      // 3. Tạo mã giao dịch duy nhất từ Message ID của Gmail để chống cộng tiền trùng lặp (Idempotency)
-      const bankTxId = "GAS_CAKE_" + msg.getId();
+      // 3. Mã thư duy nhất từ Gmail giúp web tự biết thư nào đã cộng tiền rồi (không bao giờ cộng trùng)
+      const bankTxId = "CAKE_MAIL_" + msg.getId();
       const timestamp = Math.floor(Date.now() / 1000).toString();
 
       const payloadObj = {
         bank_tx_id: bankTxId,
         deposit_code: depositCode,
         amount: amount,
-        content: fullText.substring(0, 500),
+        content: fullText.substring(0, 450),
         sender_email: msg.getFrom(),
         received_at: msg.getDate().toISOString()
       };
 
       const rawBody = JSON.stringify(payloadObj);
-      const signature = computeHmacSha256Hex(timestamp + "." + rawBody, WEBHOOK_SECRET);
+      const signature = computeHmacSha256Hex(timestamp + "." + rawBody, MA_BAO_MAT.trim());
 
       try {
-        const response = UrlFetchApp.fetch(BACKEND_WEBHOOK_URL, {
+        const response = UrlFetchApp.fetch(endpoint, {
           method: "post",
           contentType: "application/json",
           headers: {
             "X-Cake-Timestamp": timestamp,
             "X-Cake-Signature": signature,
-            "X-Webhook-Secret": WEBHOOK_SECRET
+            "X-Webhook-Secret": MA_BAO_MAT.trim()
           },
           payload: rawBody,
           muteHttpExceptions: true
@@ -103,31 +104,29 @@ function scanCakeBankEmails() {
 
         const statusCode = response.getResponseCode();
         if (statusCode >= 200 && statusCode < 300) {
-          // Đánh dấu đã đọc để không quét lại ở phút tiếp theo
           msg.markRead();
-          Logger.log("Đã cộng tiền thành công cho mã " + depositCode + ": +" + amount + "đ (TX: " + bankTxId + ")");
+          Logger.log("THÀNH CÔNG: Đã báo về web mã " + depositCode + " số tiền +" + amount + "đ -> " + response.getContentText());
         } else {
-          Logger.log("Server trả lỗi (" + statusCode + "): " + response.getContentText());
+          Logger.log("WEB BÁO LỖI (" + statusCode + "): " + response.getContentText());
         }
       } catch (err) {
-        Logger.log("Lỗi kết nối tới Server: " + err);
+        Logger.log("KHÔNG KẾT NỐI ĐƯỢC TỚI WEB (" + endpoint + "): " + err);
       }
     }
   }
 }
 
 /**
- * Hàm 2: Nhận Webhook hoặc sử dụng GAS làm cầu nối gửi Email Quên mật khẩu (doPost)
+ * Hàm 2: Gửi thư đặt lại mật khẩu khi khách bấm "Quên mật khẩu" trên web
  */
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
-    if (body.secret !== WEBHOOK_SECRET) {
-      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Forbidden: Sai WEBHOOK_SECRET" }))
+    if ((body.secret || "").trim() !== MA_BAO_MAT.trim()) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Sai mã bảo mật" }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // Nếu Server gọi GAS để nhờ gửi Email khôi phục mật khẩu qua Gmail cá nhân
     if (body.action === "send_reset_email") {
       const toEmail = body.to_email;
       const username = body.username;
@@ -135,29 +134,29 @@ function doPost(e) {
 
       const htmlBody = `
         <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
-          <h2 style="color: #0284c7; margin-top: 0;">Yêu cầu đặt lại mật khẩu</h2>
+          <h2 style="color: #0061F2; margin-top: 0;">Đặt lại mật khẩu của bạn</h2>
           <p>Xin chào <b>${username}</b>,</p>
-          <p>Hệ thống Studocu Downloader vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.</p>
+          <p>Chúng tôi nhận được yêu cầu đổi mật khẩu mới cho tài khoản của bạn trên <b>Studocu Downloader 2027</b>.</p>
           <p style="margin: 24px 0;">
-            <a href="${resetLink}" style="background: #0284c7; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
-              Đặt lại mật khẩu ngay
+            <a href="${resetLink}" style="background: #0061F2; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Đổi mật khẩu mới
             </a>
           </p>
-          <p style="font-size: 13px; color: #64748b;">Link này có hiệu lực trong vòng 30 phút và chỉ sử dụng được 1 lần. Nếu bạn không yêu cầu, vui lòng bỏ qua email này.</p>
+          <p style="font-size: 13px; color: #64748b;">Đường dẫn này có hiệu lực trong 30 phút và chỉ dùng được 1 lần.</p>
         </div>
       `;
 
       MailApp.sendEmail({
         to: toEmail,
-        subject: "[Studocu Vault] Đặt lại mật khẩu tài khoản của bạn",
+        subject: "[Studocu Downloader 2027] Đặt lại mật khẩu tài khoản",
         htmlBody: htmlBody
       });
 
-      return ContentService.createTextOutput(JSON.stringify({ ok: true, message: "Email sent via GAS" }))
+      return ContentService.createTextOutput(JSON.stringify({ ok: true }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Yêu cầu không hợp lệ" }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.toString() }))

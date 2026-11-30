@@ -177,7 +177,6 @@ section:not(.hidden) { animation: viewIn 240ms var(--ease-out) both; }
 }
 .trust svg { width: 15px; height: 15px; color: var(--blue); }
 
-/* entrance: one group, non-uniform stagger */
 .hero > * { animation: rise 520ms var(--ease-out) both; }
 .hero > :nth-child(1) { animation-delay: 0ms; }
 .hero > :nth-child(2) { animation-delay: 60ms; }
@@ -186,7 +185,6 @@ section:not(.hidden) { animation: viewIn 240ms var(--ease-out) both; }
 .hero > :nth-child(5) { animation-delay: 270ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
-/* steps */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 8px; }
 .step {
     background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-sm);
@@ -348,12 +346,12 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     </div>
 
     <div class="nav-right hidden" id="navUser">
-      <div class="wallet-pill" onclick="switchView('wallet')" title="Nạp thêm qua Cake Bank">
+      <div class="wallet-pill" onclick="switchView('wallet')" title="Nạp thêm tiền vào ví">
         <span>Ví</span><span id="navBalanceText">0đ</span><span class="plus">+ Nạp</span>
       </div>
       <button class="btn btn-ghost" onclick="switchView('home')">Tải tài liệu</button>
-      <button class="btn btn-ghost" onclick="switchView('wallet')">Ví Cake</button>
-      <button class="btn hidden" id="navAdminBtn" onclick="switchView('admin')">Admin</button>
+      <button class="btn btn-ghost" onclick="switchView('wallet')">Ví tiền</button>
+      <button class="btn hidden" id="navAdminBtn" onclick="switchView('admin')">Quản lý</button>
       <button class="btn btn-ghost btn-danger-soft" onclick="logoutUser()">Thoát (<span id="navUsername"></span>)</button>
     </div>
   </div>
@@ -364,14 +362,14 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
   <!-- ================= HOME ================= -->
   <section id="viewHome">
     <div class="hero">
-      <div class="hero-badge"><span class="live-dot"></span><span>Hệ thống hoạt động 24/7 · Giữ nguyên font &amp; bố cục gốc</span></div>
+      <div class="hero-badge"><span class="live-dot"></span><span>Hệ thống hoạt động 24/7 · Giữ nguyên chữ &amp; bố cục gốc</span></div>
       <h1 class="hero-title">Studocu <span class="accent">Downloader</span><br>2027</h1>
-      <p class="hero-sub">Dán link tài liệu Studocu để tải về bản <b>PDF</b> hoặc <b>Word</b> nét 100%, không mờ. Nạp ví tự động qua ngân hàng Cake, chỉ trả phí cho tài liệu bạn tải.</p>
+      <p class="hero-sub">Dán đường dẫn tài liệu Studocu để tải về bản <b>PDF</b> hoặc <b>Word</b> rõ nét 100%, không bị mờ. Nạp ví tự động qua ngân hàng Cake, chỉ trả phí cho tài liệu bạn tải.</p>
 
       <div class="search-bar">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
         <input id="heroDocUrl" class="search-input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-               placeholder="Dán link tài liệu Studocu tại đây…"
+               placeholder="Dán đường dẫn tài liệu Studocu tại đây…"
                onpaste="handleHeroPaste()" onkeydown="if(event.key==='Enter') handleHeroSubmit()" />
         <button id="heroSubmitBtn" class="search-btn" onclick="handleHeroSubmit()">
           <span id="heroSubmitLabel">Tải tài liệu</span>
@@ -390,9 +388,9 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     </div>
 
     <div class="steps">
-      <div class="step"><div class="step-num">1</div><h3>Dán link</h3><p>Copy đường dẫn tài liệu trên studocu.vn hoặc studocu.com rồi dán vào thanh phía trên.</p></div>
-      <div class="step"><div class="step-num">2</div><h3>Đăng ký &amp; nạp ví</h3><p>Tạo tài khoản, quét mã VietQR Cake. Số dư được cộng tự động trong khoảng một phút.</p></div>
-      <div class="step"><div class="step-num">3</div><h3>Tải file</h3><p>Xem trước toàn bộ trang rồi tải về PDF hoặc Word. Tài liệu đã mua tải lại không mất phí.</p></div>
+      <div class="step"><div class="step-num">1</div><h3>Dán đường dẫn</h3><p>Sao chép địa chỉ tài liệu trên studocu.vn hoặc studocu.com rồi dán vào thanh phía trên.</p></div>
+      <div class="step"><div class="step-num">2</div><h3>Đăng ký &amp; nạp ví</h3><p>Tạo tài khoản và quét mã QR ngân hàng Cake. Số dư được cộng tự động trong khoảng 1 phút.</p></div>
+      <div class="step"><div class="step-num">3</div><h3>Tải tệp về máy</h3><p>Xem trước toàn bộ các trang rồi tải về bản PDF hoặc Word. Tài liệu đã mua được tải lại miễn phí.</p></div>
     </div>
 
     <div id="resultCard" class="card hidden" style="margin-top:22px;">
@@ -404,9 +402,9 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
         <div id="resChargeBadge" class="charge-badge"></div>
       </div>
       <div class="dl-actions">
-        <a id="btnDlAuto" class="dl-btn primary" href="#" download>Tải định dạng gốc</a>
-        <a id="btnDlPdf" class="dl-btn" href="#" download>Tải PDF (.pdf)</a>
-        <a id="btnDlDocx" class="dl-btn light" href="#" download>Tải Word (.docx)</a>
+        <a id="btnDlAuto" class="dl-btn primary" href="#" download>Tải bản gốc</a>
+        <a id="btnDlPdf" class="dl-btn" href="#" download>Tải bản PDF (.pdf)</a>
+        <a id="btnDlDocx" class="dl-btn light" href="#" download>Tải bản Word (.docx)</a>
       </div>
       <iframe id="resPreviewFrame" class="preview-frame" title="Xem trước tài liệu"></iframe>
     </div>
@@ -422,20 +420,20 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
       </div>
 
       <div id="pendingLinkBanner" class="pending-link hidden">
-        <b>Đã giữ link tài liệu của bạn.</b> Hoàn tất đăng ký hoặc đăng nhập để tải ngay:
+        <b>Đã lưu đường dẫn tài liệu của bạn.</b> Hoàn tất đăng ký hoặc đăng nhập để tải ngay:
         <code id="pendingLinkText"></code>
       </div>
 
       <div id="formRegister">
-        <h2>Tạo tài khoản &amp; ví</h2>
+        <h2>Tạo tài khoản &amp; ví tiền</h2>
         <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Mỗi tài khoản có một mã nạp riêng để nạp tiền và tải tài liệu tự động.</p>
-        <label>Email (nhận link khi quên mật khẩu)</label>
+        <label>Địa chỉ Email (dùng để nhận thư khi quên mật khẩu)</label>
         <input id="regEmail" type="email" placeholder="sinhvien@gmail.com" autocomplete="email" />
         <label>Tên đăng nhập</label>
         <input id="regUsername" type="text" placeholder="nguyenvana" autocomplete="username" />
         <label>Mật khẩu (tối thiểu 6 ký tự)</label>
         <input id="regPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
-        <label>Xác nhận mật khẩu</label>
+        <label>Nhập lại mật khẩu</label>
         <input id="regConfirmPassword" type="password" placeholder="Nhập lại mật khẩu" autocomplete="new-password" onkeydown="if(event.key==='Enter') submitRegister()" />
         <button class="btn-full" onclick="submitRegister()">Đăng ký tài khoản</button>
         <div id="regAlert" class="alert-box"></div>
@@ -444,8 +442,8 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
       <div id="formLogin" class="hidden">
         <h2>Đăng nhập</h2>
         <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Dùng email hoặc tên đăng nhập của bạn.</p>
-        <label>Email hoặc Username</label>
-        <input id="loginIdentifier" type="text" placeholder="Nhập email hoặc username" autocomplete="username" />
+        <label>Email hoặc Tên đăng nhập</label>
+        <input id="loginIdentifier" type="text" placeholder="Nhập email hoặc tên đăng nhập" autocomplete="username" />
         <label>Mật khẩu</label>
         <input id="loginPassword" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" />
         <div style="text-align:right;margin-top:10px;"><button class="link-btn" onclick="openAuthTab('forgot')">Quên mật khẩu?</button></div>
@@ -455,10 +453,10 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 
       <div id="formForgot" class="hidden">
         <h2>Khôi phục mật khẩu</h2>
-        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Nhập email đã đăng ký, chúng tôi sẽ gửi link đặt lại mật khẩu về hộp thư của bạn.</p>
+        <p class="muted" style="margin:0 0 4px;font-size:13.5px;">Nhập email đã đăng ký, hệ thống sẽ gửi đường dẫn đặt lại mật khẩu về hộp thư của bạn.</p>
         <label>Email tài khoản</label>
         <input id="forgotEmail" type="email" placeholder="sinhvien@gmail.com" autocomplete="email" onkeydown="if(event.key==='Enter') submitForgot()" />
-        <button class="btn-full" onclick="submitForgot()">Gửi link đổi mật khẩu</button>
+        <button class="btn-full" onclick="submitForgot()">Gửi đường dẫn đổi mật khẩu</button>
         <div id="forgotAlert" class="alert-box"></div>
       </div>
 
@@ -468,7 +466,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
         <input id="resetTokenValue" type="hidden" />
         <label>Mật khẩu mới</label>
         <input id="resetNewPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
-        <label>Xác nhận mật khẩu mới</label>
+        <label>Nhập lại mật khẩu mới</label>
         <input id="resetConfirmPassword" type="password" placeholder="••••••••" autocomplete="new-password" onkeydown="if(event.key==='Enter') submitResetPassword()" />
         <button class="btn-full" onclick="submitResetPassword()">Lưu mật khẩu mới</button>
         <div id="resetAlert" class="alert-box"></div>
@@ -481,16 +479,16 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
     <div class="grid-2">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;">
-          <h2 style="margin:0;font-size:19px;">Nạp ví qua Cake</h2>
+          <h2 style="margin:0;font-size:19px;">Nạp tiền vào ví</h2>
           <span class="cake-badge">Cake by VPBank</span>
         </div>
-        <p class="muted" style="font-size:13.5px;margin-top:0;line-height:1.55;">Quét mã VietQR bằng app ngân hàng bất kỳ. Số dư được cộng tự động sau khoảng <b>30–60 giây</b>.</p>
+        <p class="muted" style="font-size:13.5px;margin-top:0;line-height:1.55;">Mở ứng dụng ngân hàng bất kỳ và quét mã QR bên dưới. Số dư sẽ được cộng tự động sau khoảng <b>30–60 giây</b>.</p>
         <div class="qr-frame"><img id="cakeQrImage" src="" alt="Mã QR nạp ví Cake" /></div>
         <div style="margin-top:18px;">
-          <div class="copy-row"><div><div class="copy-label">Ngân hàng</div><div class="copy-val" id="bankNameDisplay">CAKE by VPBank</div></div></div>
+          <div class="copy-row"><div><div class="copy-label">Ngân hàng nhận</div><div class="copy-val" id="bankNameDisplay">CAKE by VPBank</div></div></div>
           <div class="copy-row"><div><div class="copy-label">Số tài khoản</div><div class="copy-val" id="bankAccNoDisplay">---</div></div><button class="copy-btn" onclick="copyText('bankAccNoDisplay')">Sao chép</button></div>
           <div class="copy-row"><div><div class="copy-label">Chủ tài khoản</div><div class="copy-val" id="bankAccNameDisplay">---</div></div></div>
-          <div class="copy-row hot"><div><div class="copy-label" style="color:#D6286F;">NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC ĐÚNG)</div><div class="copy-val" id="bankDepositCodeDisplay" style="font-size:19px;letter-spacing:.04em;color:#D6286F;">SDU1001</div></div><button class="copy-btn" onclick="copyText('bankDepositCodeDisplay')">Copy mã</button></div>
+          <div class="copy-row hot"><div><div class="copy-label" style="color:#D6286F;">NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC GHI ĐÚNG)</div><div class="copy-val" id="bankDepositCodeDisplay" style="font-size:19px;letter-spacing:.04em;color:#D6286F;">SDU1001</div></div><button class="copy-btn" onclick="copyText('bankDepositCodeDisplay')">Sao chép mã</button></div>
         </div>
         <button class="btn-full cake" onclick="refreshUserProfile(true)">Tôi đã chuyển khoản — kiểm tra số dư</button>
       </div>
@@ -510,14 +508,14 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
           </div>
         </div>
         <div class="card">
-          <h3>Biến động số dư</h3>
+          <h3>Lịch sử cộng &amp; trừ tiền</h3>
           <div class="tbl-scroll"><table>
             <thead><tr><th>Thời gian</th><th>Nội dung</th><th>Số tiền</th><th>Số dư</th></tr></thead>
             <tbody id="txTableBody"><tr><td colspan="4" class="muted" style="text-align:center;">Chưa có giao dịch nào</td></tr></tbody>
           </table></div>
         </div>
         <div class="card">
-          <h3>Tài liệu đã mở khóa (tải lại miễn phí)</h3>
+          <h3>Tài liệu đã mua (tải lại miễn phí)</h3>
           <div class="tbl-scroll"><table>
             <thead><tr><th>Tài liệu</th><th>Định dạng</th><th>Tải lại</th></tr></thead>
             <tbody id="dlTableBody"><tr><td colspan="3" class="muted" style="text-align:center;">Bạn chưa tải tài liệu nào</td></tr></tbody>
@@ -530,45 +528,79 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
   <!-- ================= ADMIN ================= -->
   <section id="viewAdmin" class="hidden">
     <div class="grid-2">
-      <div class="card">
-        <h2>1. Ngân hàng Cake &amp; giá tải</h2>
-        <p class="muted" style="font-size:13.5px;margin-top:0;">Thông tin này dùng để tạo mã VietQR nạp ví cho khách.</p>
-        <label>Mã BIN ngân hàng (Cake by VPBank: 546034)</label>
-        <input id="admBankBin" type="text" value="546034" />
-        <label>Tên hiển thị ngân hàng</label>
-        <input id="admBankName" type="text" value="CAKE by VPBank" />
-        <label>Số tài khoản Cake</label>
-        <input id="admAccNo" type="text" placeholder="09xxxxxxxx" />
-        <label>Tên chủ tài khoản (in hoa, không dấu)</label>
-        <input id="admAccName" type="text" placeholder="NGUYEN VAN A" />
-        <label>Giá mỗi lượt tải (VNĐ)</label>
-        <input id="admPriceVnd" type="number" value="5000" />
-        <label>URL Web App Google Apps Script (gửi mail quên mật khẩu)</label>
-        <input id="admGasMailerUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-        <label>Webhook Secret (dán vào biến WEBHOOK_SECRET trong Apps Script)</label>
-        <input id="admWebhookSecret" type="text" readonly style="font-weight:700;color:var(--blue);" />
-        <button class="btn-full cake" onclick="saveAdminConfig()">Lưu cấu hình</button>
-        <div id="admConfigAlert" class="alert-box"></div>
-      </div>
       <div>
         <div class="card">
-          <h2>2. Cộng tiền thủ công</h2>
-          <p class="muted" style="font-size:13.5px;margin-top:0;">Cộng tiền cho khách hoặc tự nạp để thử luồng tải.</p>
-          <label>Mã nạp của khách (VD: SDU1001)</label>
+          <h2>1. Thông tin nhận tiền Ngân hàng Cake</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:0;">Thông tin này dùng để tạo mã QR chuyển khoản trên trang nạp tiền của khách.</p>
+          <input id="admBankBin" type="hidden" value="546034" />
+          <label>Tên ngân hàng hiển thị</label>
+          <input id="admBankName" type="text" value="CAKE by VPBank" />
+          <label>Số tài khoản Cake (Số điện thoại đăng ký Cake)</label>
+          <input id="admAccNo" type="text" placeholder="09xxxxxxxx" />
+          <label>Tên chủ tài khoản (viết hoa không dấu)</label>
+          <input id="admAccName" type="text" placeholder="NGUYEN VAN A" />
+          <label>Phí mỗi lượt tải tài liệu (VNĐ)</label>
+          <input id="admPriceVnd" type="number" value="5000" />
+          <label>Đường dẫn gửi thư đổi mật khẩu tự động (nếu có)</label>
+          <input id="admGasMailerUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <label>Mã kết nối tự động (dán vào dòng MA_BAO_MAT trong bộ đọc email)</label>
+          <div style="display:flex;gap:8px;">
+            <input id="admWebhookSecret" type="text" readonly style="font-weight:700;color:var(--blue);" />
+            <button class="btn" type="button" onclick="copyInputVal('admWebhookSecret')">Sao chép</button>
+          </div>
+          <button class="btn-full cake" onclick="saveAdminConfig()">Lưu thông tin</button>
+          <div id="admConfigAlert" class="alert-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>3. Tài khoản Studocu dùng để tải rõ nét 100%</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:0;">Hiện đang có <b id="admCookieCount">0</b> tài khoản Studocu hoạt động trên hệ thống.</p>
+          <label>Đặt tên gợi nhớ</label>
+          <input id="admCookieLabel" type="text" placeholder="tai_khoan_1" />
+          <label>Dữ liệu phiên đăng nhập Studocu</label>
+          <textarea id="admCookieJson" rows="3" placeholder="Dán dữ liệu phiên đăng nhập Studocu vào đây…"></textarea>
+          <button class="btn-full navy" onclick="uploadCookiePoolAdmin()">Lưu tài khoản Studocu</button>
+          <div id="admCookieAlert" class="alert-box"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>2. Cộng tiền vào ví khách ngay lập tức</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:0;">Bấm nút <b>"Chọn cộng tiền"</b> ở danh sách khách bên dưới hoặc nhập mã nạp (ví dụ: SDU1001) để cộng số dư ngay.</p>
+          <label>Mã nạp của khách</label>
           <input id="admTopupCode" type="text" placeholder="SDU1001" />
-          <label>Số tiền (VNĐ)</label>
-          <input id="admTopupAmount" type="number" value="50000" />
-          <button class="btn-full green" onclick="submitAdminManualTopup()">Cộng tiền vào ví</button>
+          <label>Số tiền cần cộng (VNĐ)</label>
+          <input id="admTopupAmount" type="number" value="20000" />
+          <button class="btn-full green" onclick="submitAdminManualTopup()">Cộng tiền vào ví ngay</button>
           <div id="admTopupAlert" class="alert-box"></div>
         </div>
+
         <div class="card">
-          <h2>3. Cookie Pool Studocu</h2>
-          <label>Nhãn tài khoản</label>
-          <input id="admCookieLabel" type="text" placeholder="acc_premium_01" />
-          <label>Cookie JSON (Cookie-Editor) hoặc Header Cookie</label>
-          <textarea id="admCookieJson" rows="3" placeholder='[{"name":"sd_docs","value":"..."}]'></textarea>
-          <button class="btn-full navy" onclick="uploadCookiePoolAdmin()">Lưu vào Cookie Pool</button>
-          <div id="admCookieAlert" class="alert-box"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;">Danh sách khách hàng &amp; Mã nạp</h3>
+            <button class="copy-btn" onclick="loadAdminConfig()">Làm mới</button>
+          </div>
+          <div class="tbl-scroll">
+            <table>
+              <thead><tr><th>Mã nạp</th><th>Tài khoản</th><th>Số dư</th><th>Thao tác</th></tr></thead>
+              <tbody id="admUsersBody"><tr><td colspan="4" class="muted" style="text-align:center;">Chưa có khách hàng</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;">Nhật ký nhận tiền chuyển khoản tự động</h3>
+            <button class="copy-btn" onclick="loadAdminConfig()">Làm mới</button>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin-top:0;">Mỗi khi có giao dịch chuyển khoản báo về web, kết quả sẽ hiện tại đây để bạn kiểm tra ngay.</p>
+          <div class="tbl-scroll">
+            <table>
+              <thead><tr><th>Thời gian</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+              <tbody id="admBankLogsBody"><tr><td colspan="3" class="muted" style="text-align:center;">Chưa có thông báo chuyển khoản nào gửi về web</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -576,7 +608,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
 
 </main>
 
-<footer class="footer">Studocu Downloader 2027 · Thanh toán tự động qua Cake by VPBank</footer>
+<footer class="footer">Studocu Downloader 2027 · Nạp ví tự động qua Cake by VPBank</footer>
 <div id="toastHost" aria-live="polite"></div>
 
 <script>
@@ -642,7 +674,6 @@ function openAuthTab(tab) {
     } else banner.classList.add("hidden");
 }
 
-/* ---------- Home: paste / submit -> register when logged out ---------- */
 function handleHeroPaste() {
     setTimeout(() => {
         const val = document.getElementById("heroDocUrl").value.trim();
@@ -659,7 +690,7 @@ function setHeroBusy(busy) {
     const btn = document.getElementById("heroSubmitBtn");
     btn.disabled = busy;
     btn.innerHTML = busy
-        ? '<span class="spin"></span><span>Đang xử lý…</span>'
+        ? '<span class="spin"></span><span>Đang tải tài liệu…</span>'
         : '<span id="heroSubmitLabel">Tải tài liệu</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>';
 }
 
@@ -680,7 +711,7 @@ async function handleHeroSubmit() {
     isDownloading = true;
     setHeroBusy(true);
     document.getElementById("resultCard").classList.add("hidden");
-    showAlert("heroStatusBox", "Đang mở tài liệu, nạp toàn bộ trang và xuất PDF/Word. Việc này có thể mất vài chục giây…", false);
+    showAlert("heroStatusBox", "Đang mở tài liệu, đọc toàn bộ các trang và chuẩn bị tệp PDF/Word rõ nét. Vui lòng đợi trong giây lát…", false);
 
     try {
         const res = await fetch("/api/preview", {
@@ -690,7 +721,7 @@ async function handleHeroSubmit() {
         });
         const data = await res.json();
         if (res.status === 402) {
-            showAlert("heroStatusBox", `<b>${esc(data.detail)}</b><br><button class="btn btn-primary" style="margin-top:10px;" onclick="switchView('wallet')">Nạp tiền ngay</button>`, true);
+            showAlert("heroStatusBox", `<b>${esc(data.detail)}</b><br><button class="btn btn-primary" style="margin-top:10px;" onclick="switchView('wallet')">Nạp tiền vào ví ngay</button>`, true);
             return;
         }
         if (!res.ok) throw new Error(data.detail || "Không thể tải tài liệu");
@@ -706,7 +737,7 @@ async function handleHeroSubmit() {
             : `Tải lại miễn phí · Số dư ${formatVnd(data.balance_after_vnd)}`;
         const autoBtn = document.getElementById("btnDlAuto");
         autoBtn.href = data.download_auto_url;
-        autoBtn.textContent = `Tải định dạng gốc (${fmt})`;
+        autoBtn.textContent = `Tải bản gốc (${fmt})`;
         document.getElementById("btnDlPdf").href = data.download_pdf_url;
         document.getElementById("btnDlDocx").href = data.download_docx_url;
         document.getElementById("resPreviewFrame").src = data.preview_pdf_url;
@@ -714,18 +745,17 @@ async function handleHeroSubmit() {
         card.classList.remove("hidden");
         card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
         card.style.animation = "viewIn 300ms var(--ease-out) both";
-        showAlert("heroStatusBox", `Hoàn tất <b>${esc(data.pages)} trang</b>. Xem trước bên dưới hoặc bấm tải về.`, false);
+        showAlert("heroStatusBox", `Đã chuẩn bị xong <b>${esc(data.pages)} trang</b>. Bạn có thể xem trước bên dưới hoặc bấm tải về máy.`, false);
         await refreshUserProfile(false);
         card.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-        showAlert("heroStatusBox", "Lỗi: " + esc(err.message), true);
+        showAlert("heroStatusBox", esc(err.message), true);
     } finally {
         isDownloading = false;
         setHeroBusy(false);
     }
 }
 
-/* ---------- Auth ---------- */
 async function submitRegister() {
     hideAlert("regAlert");
     const body = {
@@ -737,7 +767,7 @@ async function submitRegister() {
     try {
         const res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi đăng ký");
+        if (!res.ok) throw new Error(data.detail || "Không thể đăng ký");
         await refreshUserProfile(false);
         afterAuthSuccess();
     } catch (e) { showAlert("regAlert", esc(e.message), true); }
@@ -749,7 +779,7 @@ async function submitLogin() {
     try {
         const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi đăng nhập");
+        if (!res.ok) throw new Error(data.detail || "Không thể đăng nhập");
         await refreshUserProfile(false);
         afterAuthSuccess();
     } catch (e) { showAlert("loginAlert", esc(e.message), true); }
@@ -787,7 +817,7 @@ async function submitResetPassword() {
     try {
         const res = await fetch("/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi đặt lại mật khẩu");
+        if (!res.ok) throw new Error(data.detail || "Không thể đặt lại mật khẩu");
         showAlert("resetAlert", esc(data.message), false);
         window.history.replaceState({}, document.title, "/");
         setTimeout(() => openAuthTab("login"), 1500);
@@ -803,7 +833,6 @@ async function logoutUser() {
     switchView("home");
 }
 
-/* ---------- Wallet ---------- */
 function countTo(el, from, to) {
     if (from === null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = formatVnd(to); return; }
     const t0 = performance.now(), dur = 600;
@@ -866,17 +895,28 @@ async function refreshUserProfile(notify = false) {
         if (notify) {
             if (oldBalance !== null && currentUser.balance_vnd > oldBalance)
                 toast("Đã nhận +" + formatVnd(currentUser.balance_vnd - oldBalance) + ". Số dư: " + formatVnd(currentUser.balance_vnd));
-            else toast("Số dư hiện tại: " + formatVnd(currentUser.balance_vnd) + ". Nếu vừa chuyển khoản, vui lòng chờ 30–60 giây.");
+            else toast("Số dư hiện tại: " + formatVnd(currentUser.balance_vnd) + ". Nếu bạn vừa chuyển khoản, vui lòng chờ khoảng 30–60 giây.");
         }
     } catch (e) { console.error(e); }
 }
 
-/* ---------- Admin ---------- */
+function selectUserForTopup(code) {
+    document.getElementById("admTopupCode").value = code;
+    document.getElementById("admTopupAmount").focus();
+    toast("Đã chọn mã nạp " + code);
+}
+
+function copyInputVal(id) {
+    const val = document.getElementById(id).value.trim();
+    navigator.clipboard.writeText(val).then(() => toast("Đã sao chép mã kết nối"));
+}
+
 async function loadAdminConfig() {
     try {
         const res = await fetch("/api/admin/config");
         if (!res.ok) return;
-        const s = (await res.json()).settings;
+        const data = await res.json();
+        const s = data.settings;
         document.getElementById("admBankBin").value = s.cake_bank_bin || "546034";
         document.getElementById("admBankName").value = s.cake_bank_name || "CAKE by VPBank";
         document.getElementById("admAccNo").value = s.cake_account_no || "";
@@ -884,7 +924,32 @@ async function loadAdminConfig() {
         document.getElementById("admPriceVnd").value = s.download_price_vnd || "5000";
         document.getElementById("admGasMailerUrl").value = s.gas_mailer_url || "";
         document.getElementById("admWebhookSecret").value = s.webhook_secret || "";
-        if (currentUser) document.getElementById("admTopupCode").value = currentUser.deposit_code;
+        document.getElementById("admCookieCount").textContent = s.cookie_pool_count ?? 0;
+        if (currentUser && !document.getElementById("admTopupCode").value) {
+            document.getElementById("admTopupCode").value = currentUser.deposit_code;
+        }
+
+        const uBody = document.getElementById("admUsersBody");
+        if (data.users && data.users.length) {
+            uBody.innerHTML = data.users.map(u => `<tr>
+                <td><b style="color:var(--blue);">${esc(u.deposit_code)}</b></td>
+                <td>${esc(u.username)}<div class="muted" style="font-size:11.5px;">${esc(u.email)}</div></td>
+                <td style="font-weight:700;color:var(--green);">${formatVnd(u.balance_vnd)}</td>
+                <td><button class="copy-btn" onclick="selectUserForTopup('${esc(u.deposit_code)}')">Chọn cộng tiền</button></td>
+            </tr>`).join("");
+        }
+
+        const lBody = document.getElementById("admBankLogsBody");
+        if (data.bank_logs && data.bank_logs.length) {
+            lBody.innerHTML = data.bank_logs.map(l => {
+                const ok = l.status === "THANH_CONG" || l.status === "CONG_THU_CONG" || l.status === "DA_CONG_TRUOC_DO";
+                return `<tr>
+                    <td class="muted" style="font-size:11.5px;white-space:nowrap;">${esc(new Date(l.created_at * 1000).toLocaleString("vi-VN"))}</td>
+                    <td><span style="font-weight:700;font-size:12px;color:${ok ? "var(--green)" : "var(--red)"};">${ok ? "Thành công" : "Cần kiểm tra"}</span></td>
+                    <td style="font-size:12.5px;">${esc(l.detail)}</td>
+                </tr>`;
+            }).join("");
+        }
     } catch (e) {}
 }
 
@@ -904,7 +969,7 @@ async function saveAdminConfig() {
             })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi lưu cấu hình");
+        if (!res.ok) throw new Error(data.detail || "Không thể lưu thông tin");
         showAlert("admConfigAlert", esc(data.message), false);
         refreshUserProfile(false);
     } catch (e) { showAlert("admConfigAlert", esc(e.message), true); }
@@ -919,19 +984,20 @@ async function submitAdminManualTopup() {
             body: JSON.stringify({
                 deposit_code: document.getElementById("admTopupCode").value.trim(),
                 amount_vnd: parseInt(document.getElementById("admTopupAmount").value || "0", 10),
-                note: "Admin cộng số dư trực tiếp"
+                note: "Cộng số dư trực tiếp"
             })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi cộng tiền");
-        showAlert("admTopupAlert", `Đã cộng <b>+${formatVnd(data.amount_vnd)}</b> cho <b>${esc(data.deposit_code)}</b>. Số dư mới: <b>${formatVnd(data.balance_after_vnd)}</b>`, false);
+        if (!res.ok) throw new Error(data.detail || "Không thể cộng tiền");
+        showAlert("admTopupAlert", `Đã cộng <b>+${formatVnd(data.amount_vnd)}</b> cho mã <b>${esc(data.deposit_code)}</b>. Số dư mới: <b>${formatVnd(data.balance_after_vnd)}</b>`, false);
         refreshUserProfile(false);
+        loadAdminConfig();
     } catch (e) { showAlert("admTopupAlert", esc(e.message), true); }
 }
 
 async function uploadCookiePoolAdmin() {
     hideAlert("admCookieAlert");
-    const account_label = document.getElementById("admCookieLabel").value.trim() || ("acc_" + Date.now());
+    const account_label = document.getElementById("admCookieLabel").value.trim() || ("tk_" + Date.now());
     const cookies_json = document.getElementById("admCookieJson").value.trim();
     try {
         const res = await fetch("/api/cookie-pool", {
@@ -940,9 +1006,10 @@ async function uploadCookiePoolAdmin() {
             body: JSON.stringify({ account_label, cookies_json })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Lỗi lưu cookie");
-        showAlert("admCookieAlert", `Đã lưu <b>${esc(data.saved_file)}</b> (${esc(data.cookie_count)} cookies). Pool hiện có <b>${esc(data.total_pool_accounts)}</b> tài khoản.`, false);
+        if (!res.ok) throw new Error(data.detail || "Không thể lưu tài khoản");
+        showAlert("admCookieAlert", `Đã lưu tài khoản Studocu thành công. Hiện có <b>${esc(data.total_pool_accounts)}</b> tài khoản hoạt động.`, false);
         document.getElementById("admCookieJson").value = "";
+        loadAdminConfig();
     } catch (e) { showAlert("admCookieAlert", esc(e.message), true); }
 }
 
