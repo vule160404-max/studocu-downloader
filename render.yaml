@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: studocu-vault-web
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: STUDOCU_MAX_CONCURRENCY
+        value: 2
+      - key: STUDOCU_CACHE_TTL
+        value: 86400
+    disk:
+      name: studocu-vault-data
+      mountPath: /app/data
+      sizeGB: 1

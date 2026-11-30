@@ -1,0 +1,16 @@
+services:
+  studocu-web:
+    build: .
+    container_name: studocu_downloader_24_7
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - STUDOCU_MAX_CONCURRENCY=2
+      - STUDOCU_CACHE_TTL=86400
+    volumes:
+      - ./data:/app/data
+      - ./cookie_pool:/app/cookie_pool
+      - ./pdf_cache:/app/pdf_cache
+    shm_size: "1gb"
