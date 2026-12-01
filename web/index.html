@@ -884,7 +884,10 @@ th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: upp
         </svg>
         <input id="heroDocUrl" class="search-input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
                placeholder="Dán đường dẫn tài liệu Studocu tại đây (https://www.studocu.vn/...)"
+               oninput="handleHeroUrlInput()"
                onpaste="handleHeroPaste()" onkeydown="if(event.key==='Enter') handleHeroSubmit()" />
+        <button id="heroClearBtn" type="button" onclick="clearHeroUrl()" title="Xoá đường dẫn & dừng tải"
+                style="display:none;background:#F1F5F9;border:none;color:#64748B;width:28px;height:28px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;align-items:center;justify-content:center;flex-shrink:0;">✕</button>
         <button id="heroSubmitBtn" class="search-btn" onclick="handleHeroSubmit()">
           <span id="heroSubmitLabel">Tải tài liệu</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 21h14"/></svg>
@@ -1152,6 +1155,9 @@ let currentUser = null;
 let csrfToken = "";
 let pendingDocUrl = sessionStorage.getItem("sdu_pending_url") || "";
 let isDownloading = false;
+let activePreviewController = null;
+let activePreviewUrl = "";
+let activePreviewAbortReason = "";
 let shownBalance = null;
 
 function formatVnd(n) { return Number(n || 0).toLocaleString("vi-VN") + "đ"; }
@@ -1222,6 +1228,56 @@ function handleHeroPaste() {
     }, 120);
 }
 
+function updateHeroClearBtn() {
+    const input = document.getElementById("heroDocUrl");
+    const clearBtn = document.getElementById("heroClearBtn");
+    if (!input || !clearBtn) return;
+    clearBtn.style.display = input.value.trim() ? "inline-flex" : "none";
+}
+
+function abortActivePreview(reason = "user_cancelled") {
+    if (activePreviewController) {
+        activePreviewAbortReason = reason;
+        try { activePreviewController.abort(); } catch (_) {}
+        activePreviewController = null;
+    }
+    activePreviewUrl = "";
+    isDownloading = false;
+    setHeroBusy(false);
+}
+
+function clearHeroUrl() {
+    const input = document.getElementById("heroDocUrl");
+    if (input) {
+        input.value = "";
+        input.focus();
+    }
+    pendingDocUrl = "";
+    sessionStorage.removeItem("sdu_pending_url");
+    updateHeroClearBtn();
+    if (isDownloading || activePreviewController) {
+        abortActivePreview("user_cancelled");
+        showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bạn có thể dán đường dẫn mới để tải ngay.", false);
+    } else {
+        hideAlert("heroStatusBox");
+    }
+}
+
+function handleHeroUrlInput() {
+    updateHeroClearBtn();
+    const val = document.getElementById("heroDocUrl")?.value.trim() || "";
+    if (isDownloading && activePreviewController && val !== activePreviewUrl) {
+        abortActivePreview("user_cancelled");
+        if (!val) {
+            pendingDocUrl = "";
+            sessionStorage.removeItem("sdu_pending_url");
+            showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bạn có thể dán đường dẫn mới để tải ngay.", false);
+        } else {
+            showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bấm <b>Tải tài liệu</b> để tải đường dẫn mới.", false);
+        }
+    }
+}
+
 function setHeroBusy(busy) {
     const btn = document.getElementById("heroSubmitBtn");
     btn.disabled = busy;
@@ -1245,12 +1301,19 @@ async function handleHeroSubmit() {
     }
     if (isDownloading) return;
     isDownloading = true;
+    activePreviewUrl = val;
+    activePreviewAbortReason = "";
     setHeroBusy(true);
+    updateHeroClearBtn();
     document.getElementById("resultCard").classList.add("hidden");
     showAlert("heroStatusBox", "Đang mở tài liệu, đọc toàn bộ các trang và chuẩn bị tệp PDF/Word rõ nét. Vui lòng đợi trong giây lát…", false);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 95000);
+    activePreviewController = controller;
+    const timeoutId = setTimeout(() => {
+        activePreviewAbortReason = "timeout";
+        controller.abort();
+    }, 95000);
 
     try {
         const res = await fetch("/api/preview", {
@@ -1295,14 +1358,22 @@ async function handleHeroSubmit() {
         card.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
         if (err && err.name === "AbortError") {
-            showAlert("heroStatusBox", "Quá thời gian chờ phản hồi (Ví của bạn KHÔNG bị trừ tiền). Vui lòng thử bấm Tải tài liệu lại hoặc kiểm tra phiên đăng nhập Studocu trong mục Quản lý.", true);
+            if (activePreviewAbortReason === "user_cancelled") {
+                showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bạn có thể dán đường dẫn mới để tải ngay.", false);
+            } else {
+                showAlert("heroStatusBox", "Quá thời gian chờ phản hồi (Ví của bạn KHÔNG bị trừ tiền). Vui lòng thử bấm Tải tài liệu lại hoặc kiểm tra phiên đăng nhập Studocu trong mục Quản lý.", true);
+            }
         } else {
             showAlert("heroStatusBox", esc(err.message), true);
         }
     } finally {
         clearTimeout(timeoutId);
-        isDownloading = false;
-        setHeroBusy(false);
+        if (activePreviewController === controller) {
+            activePreviewController = null;
+            activePreviewUrl = "";
+            isDownloading = false;
+            setHeroBusy(false);
+        }
     }
 }
 
