@@ -1153,12 +1153,12 @@ th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: upp
 <script>
 let currentUser = null;
 let csrfToken = "";
-let pendingDocUrl = sessionStorage.getItem("sdu_pending_url") || "";
+let pendingDocUrl = "";
 let isDownloading = false;
 let activePreviewController = null;
 let activePreviewUrl = "";
-let activePreviewAbortReason = "";
 let shownBalance = null;
+try { sessionStorage.removeItem("sdu_pending_url"); } catch (_) {}
 
 function formatVnd(n) { return Number(n || 0).toLocaleString("vi-VN") + "đ"; }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -1218,13 +1218,18 @@ function openAuthTab(tab) {
 
 function handleHeroPaste() {
     setTimeout(() => {
+        updateHeroClearBtn();
         const val = document.getElementById("heroDocUrl").value.trim();
         if (!val) return;
         if (!currentUser) {
             pendingDocUrl = val;
-            sessionStorage.setItem("sdu_pending_url", val);
             openAuthTab("register");
-        } else handleHeroSubmit();
+        } else {
+            if (isDownloading || activePreviewController) {
+                abortActivePreview("replaced_by_new");
+            }
+            handleHeroSubmit();
+        }
     }, 120);
 }
 
@@ -1237,7 +1242,7 @@ function updateHeroClearBtn() {
 
 function abortActivePreview(reason = "user_cancelled") {
     if (activePreviewController) {
-        activePreviewAbortReason = reason;
+        activePreviewController._abortReason = reason;
         try { activePreviewController.abort(); } catch (_) {}
         activePreviewController = null;
     }
@@ -1253,7 +1258,6 @@ function clearHeroUrl() {
         input.focus();
     }
     pendingDocUrl = "";
-    sessionStorage.removeItem("sdu_pending_url");
     updateHeroClearBtn();
     if (isDownloading || activePreviewController) {
         abortActivePreview("user_cancelled");
@@ -1266,11 +1270,10 @@ function clearHeroUrl() {
 function handleHeroUrlInput() {
     updateHeroClearBtn();
     const val = document.getElementById("heroDocUrl")?.value.trim() || "";
-    if (isDownloading && activePreviewController && val !== activePreviewUrl) {
+    if ((isDownloading || activePreviewController) && val !== activePreviewUrl) {
         abortActivePreview("user_cancelled");
         if (!val) {
             pendingDocUrl = "";
-            sessionStorage.removeItem("sdu_pending_url");
             showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bạn có thể dán đường dẫn mới để tải ngay.", false);
         } else {
             showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bấm <b>Tải tài liệu</b> để tải đường dẫn mới.", false);
@@ -1295,23 +1298,25 @@ async function handleHeroSubmit() {
     }
     if (!currentUser) {
         pendingDocUrl = val;
-        sessionStorage.setItem("sdu_pending_url", val);
         openAuthTab("register");
         return;
     }
-    if (isDownloading) return;
+    if (isDownloading) {
+        if (val === activePreviewUrl) return;
+        abortActivePreview("replaced_by_new");
+    }
     isDownloading = true;
     activePreviewUrl = val;
-    activePreviewAbortReason = "";
     setHeroBusy(true);
     updateHeroClearBtn();
     document.getElementById("resultCard").classList.add("hidden");
     showAlert("heroStatusBox", "Đang mở tài liệu, đọc toàn bộ các trang và chuẩn bị tệp PDF/Word rõ nét. Vui lòng đợi trong giây lát…", false);
 
     const controller = new AbortController();
+    controller._abortReason = "";
     activePreviewController = controller;
     const timeoutId = setTimeout(() => {
-        activePreviewAbortReason = "timeout";
+        controller._abortReason = "timeout";
         controller.abort();
     }, 95000);
 
@@ -1322,12 +1327,17 @@ async function handleHeroSubmit() {
             body: JSON.stringify({ url: val, force_refresh: false }),
             signal: controller.signal
         });
+        // Nếu người dùng đã hủy hoặc đã chuyển sang tải link khác trong lúc chờ thì bỏ qua kết quả cũ
+        if (activePreviewController !== controller) return;
+
         let data = null;
         try {
             data = await res.json();
         } catch (_) {
             throw new Error("Hệ thống đang khởi động lại hoặc kết nối bị gián đoạn (Ví của bạn KHÔNG bị trừ tiền). Vui lòng bấm Tải tài liệu lại sau vài giây.");
         }
+        if (activePreviewController !== controller) return;
+
         if (res.status === 402) {
             showAlert("heroStatusBox", `<b>${esc(data.detail)}</b><br><button class="btn btn-primary" style="margin-top:10px;" onclick="switchView('wallet')">Nạp tiền vào ví ngay</button>`, true);
             return;
@@ -1335,7 +1345,6 @@ async function handleHeroSubmit() {
         if (!res.ok) throw new Error(data.detail || "Không thể tải tài liệu lúc này (Ví của bạn KHÔNG bị trừ tiền).");
 
         pendingDocUrl = "";
-        sessionStorage.removeItem("sdu_pending_url");
 
         const fmt = data.detected_format === "docx" ? "Word (.docx)" : "PDF (.pdf)";
         document.getElementById("resDocTitle").textContent = data.title;
@@ -1357,8 +1366,14 @@ async function handleHeroSubmit() {
         await refreshUserProfile(false);
         card.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
+        if (controller._abortReason === "replaced_by_new") {
+            return;
+        }
+        if (activePreviewController && activePreviewController !== controller) {
+            return;
+        }
         if (err && err.name === "AbortError") {
-            if (activePreviewAbortReason === "user_cancelled") {
+            if (controller._abortReason === "user_cancelled") {
                 showAlert("heroStatusBox", "Đã dừng tiến trình tải link cũ. Bạn có thể dán đường dẫn mới để tải ngay.", false);
             } else {
                 showAlert("heroStatusBox", "Quá thời gian chờ phản hồi (Ví của bạn KHÔNG bị trừ tiền). Vui lòng thử bấm Tải tài liệu lại hoặc kiểm tra phiên đăng nhập Studocu trong mục Quản lý.", true);
@@ -1669,7 +1684,27 @@ function copyText(id) {
     navigator.clipboard.writeText(txt).then(() => toast("Đã sao chép: " + txt));
 }
 
+function resetHeroSearchOnLoad() {
+    const input = document.getElementById("heroDocUrl");
+    if (input) input.value = "";
+    pendingDocUrl = "";
+    try { sessionStorage.removeItem("sdu_pending_url"); } catch (_) {}
+    updateHeroClearBtn();
+    hideAlert("heroStatusBox");
+}
+
+window.addEventListener("pageshow", () => {
+    resetHeroSearchOnLoad();
+});
+window.addEventListener("beforeunload", () => {
+    if (activePreviewController) {
+        abortActivePreview("page_reload");
+    }
+});
+
 async function initApp() {
+    resetHeroSearchOnLoad();
+    setTimeout(resetHeroSearchOnLoad, 0);
     await refreshUserProfile(false);
     const token = new URLSearchParams(window.location.search).get("reset_token");
     if (token) {

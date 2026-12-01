@@ -1783,7 +1783,17 @@ async def _render_single_attempt(
                 pass
 
 
-async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any]:
+async def _watch_client_disconnect(request: Request) -> None:
+    while True:
+        if await request.is_disconnected():
+            return
+        await asyncio.sleep(0.25)
+
+
+async def render_or_fetch_studocu_document(
+    req: PreviewRequest,
+    request: Request | None = None,
+) -> dict[str, Any]:
     cookie_source_name = "none"
     cookie_list: list[dict[str, Any]] = []
     if req.cookies_json and req.cookies_json.strip():
@@ -1815,9 +1825,12 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
     async with engine._semaphore:
         last_error: str = "Hết thời gian chờ phản hồi từ Studocu."
         for attempt in range(1, 3):
-            try:
-                # Khóa trần tối đa 55 giây mỗi lần thử để không bao giờ bị treo xoay mãi
-                return await asyncio.wait_for(
+            if request and await request.is_disconnected():
+                logger.info("Khách đã hủy tải tài liệu trước khi bắt đầu lượt %d: %s", attempt, req.url)
+                raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
+
+            render_task = asyncio.create_task(
+                asyncio.wait_for(
                     _render_single_attempt(
                         req=req,
                         cookie_list=cookie_list,
@@ -1830,18 +1843,52 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
                     ),
                     timeout=55.0,
                 )
+            )
+            disconnect_task = (
+                asyncio.create_task(_watch_client_disconnect(request))
+                if request is not None
+                else None
+            )
+
+            try:
+                if disconnect_task is not None:
+                    done, pending = await asyncio.wait(
+                        {render_task, disconnect_task},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if disconnect_task in done and render_task not in done:
+                        render_task.cancel()
+                        try:
+                            await render_task
+                        except (asyncio.CancelledError, Exception):
+                            pass
+                        logger.info("Khách đã xóa link/hủy tải giữa chừng — đã dừng tiến trình ngay lập tức: %s", req.url)
+                        raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
+                    disconnect_task.cancel()
+                    try:
+                        await disconnect_task
+                    except (asyncio.CancelledError, Exception):
+                        pass
+                return await render_task
             except HTTPException:
                 raise
             except asyncio.TimeoutError:
                 last_error = "Trang Studocu phản hồi quá lâu hoặc phiên kết nối đã hết hạn."
                 logger.warning("Quá thời gian chờ 55s (lần %d) -> Tự khởi động lại trình duyệt", attempt)
                 await engine.force_restart_browser()
+            except asyncio.CancelledError:
+                raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
             except Exception as exc:
                 last_error = str(exc)
                 logger.warning("Lỗi tải tài liệu (lần %d): %s", attempt, exc)
                 if any(k in last_error.lower() for k in ("closed", "crash", "disconnected", "target")):
                     await engine.force_restart_browser()
                 await asyncio.sleep(1.0)
+            finally:
+                if disconnect_task and not disconnect_task.done():
+                    disconnect_task.cancel()
+                if not render_task.done():
+                    render_task.cancel()
 
         raise HTTPException(
             status_code=504,
@@ -1899,7 +1946,9 @@ async def api_preview_document(req: PreviewRequest, request: Request):
             ),
         )
 
-    meta = await render_or_fetch_studocu_document(req)
+    meta = await render_or_fetch_studocu_document(req, request=request)
+    if await request.is_disconnected():
+        raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
     actual_doc_id = meta["doc_id"]
 
     now = int(time.time())
