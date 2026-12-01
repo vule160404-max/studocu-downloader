@@ -1245,6 +1245,13 @@ function abortActivePreview(reason = "user_cancelled") {
         activePreviewController._abortReason = reason;
         try { activePreviewController.abort(); } catch (_) {}
         activePreviewController = null;
+        if (currentUser && csrfToken) {
+            fetch("/api/preview/cancel", {
+                method: "POST",
+                headers: { "X-CSRF-Token": csrfToken },
+                keepalive: true
+            }).catch(() => {});
+        }
     }
     activePreviewUrl = "";
     isDownloading = false;

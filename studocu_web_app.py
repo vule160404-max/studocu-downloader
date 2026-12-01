@@ -1783,6 +1783,25 @@ async def _render_single_attempt(
                 pass
 
 
+_ACTIVE_USER_PREVIEW_TASKS: dict[int, asyncio.Task] = {}
+
+
+def cancel_user_preview_task(user_id: int) -> bool:
+    task = _ACTIVE_USER_PREVIEW_TASKS.pop(user_id, None)
+    if task and not task.done():
+        task.cancel()
+        return True
+    return False
+
+
+@app.post("/api/preview/cancel")
+async def api_cancel_preview(request: Request):
+    user = get_current_user(request)
+    verify_csrf(request, user)
+    cancelled = cancel_user_preview_task(user["id"])
+    return {"ok": True, "cancelled": cancelled}
+
+
 async def _watch_client_disconnect(request: Request) -> None:
     while True:
         if await request.is_disconnected():
@@ -1793,6 +1812,7 @@ async def _watch_client_disconnect(request: Request) -> None:
 async def render_or_fetch_studocu_document(
     req: PreviewRequest,
     request: Request | None = None,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     cookie_source_name = "none"
     cookie_list: list[dict[str, Any]] = []
@@ -1822,6 +1842,10 @@ async def render_or_fetch_studocu_document(
         meta["cache"] = "HIT"
         return meta
 
+    # Nếu khách đang có 1 tiến trình tải cũ chưa xong -> Dừng ngay tiến trình cũ trước khi chạy tiến trình mới
+    if user_id is not None:
+        cancel_user_preview_task(user_id)
+
     async with engine._semaphore:
         last_error: str = "Hết thời gian chờ phản hồi từ Studocu."
         for attempt in range(1, 3):
@@ -1844,6 +1868,8 @@ async def render_or_fetch_studocu_document(
                     timeout=55.0,
                 )
             )
+            if user_id is not None:
+                _ACTIVE_USER_PREVIEW_TASKS[user_id] = render_task
             disconnect_task = (
                 asyncio.create_task(_watch_client_disconnect(request))
                 if request is not None
@@ -1877,6 +1903,7 @@ async def render_or_fetch_studocu_document(
                 logger.warning("Quá thời gian chờ 55s (lần %d) -> Tự khởi động lại trình duyệt", attempt)
                 await engine.force_restart_browser()
             except asyncio.CancelledError:
+                logger.info("Đã hủy tiến trình tải tài liệu theo yêu cầu khách: %s", req.url)
                 raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
             except Exception as exc:
                 last_error = str(exc)
@@ -1885,6 +1912,8 @@ async def render_or_fetch_studocu_document(
                     await engine.force_restart_browser()
                 await asyncio.sleep(1.0)
             finally:
+                if user_id is not None and _ACTIVE_USER_PREVIEW_TASKS.get(user_id) is render_task:
+                    _ACTIVE_USER_PREVIEW_TASKS.pop(user_id, None)
                 if disconnect_task and not disconnect_task.done():
                     disconnect_task.cancel()
                 if not render_task.done():
@@ -1946,7 +1975,7 @@ async def api_preview_document(req: PreviewRequest, request: Request):
             ),
         )
 
-    meta = await render_or_fetch_studocu_document(req, request=request)
+    meta = await render_or_fetch_studocu_document(req, request=request, user_id=user["id"])
     if await request.is_disconnected():
         raise HTTPException(status_code=499, detail="Đã dừng tiến trình tải tài liệu.")
     actual_doc_id = meta["doc_id"]
