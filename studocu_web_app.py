@@ -828,10 +828,29 @@ class ResilientBrowserEngine:
 
     async def shutdown(self) -> None:
         async with self._lock:
-            if self._browser and self._browser.is_connected():
-                await self._browser.close()
+            if self._browser:
+                try:
+                    await asyncio.wait_for(self._browser.close(), timeout=5)
+                except Exception:
+                    pass
+                self._browser = None
             if self._playwright:
-                await self._playwright.stop()
+                try:
+                    await asyncio.wait_for(self._playwright.stop(), timeout=5)
+                except Exception:
+                    pass
+                self._playwright = None
+
+    async def force_restart_browser(self) -> None:
+        """Khởi động lại trình duyệt nếu bị treo sau khi hệ thống nhàn rỗi lâu."""
+        async with self._lock:
+            logger.warning("Phát hiện trình duyệt bị treo hoặc ngắt kết nối — đang tự động khởi động lại...")
+            if self._browser:
+                try:
+                    await asyncio.wait_for(self._browser.close(), timeout=4)
+                except Exception:
+                    pass
+                self._browser = None
 
     def list_cookie_sources(self) -> list[Path]:
         sources: list[Path] = []
@@ -845,6 +864,40 @@ class ResilientBrowserEngine:
                     seen_names.add(p.name)
                     sources.append(p)
         return sources
+
+    def describe_cookie_sources(self) -> list[dict[str, Any]]:
+        now = time.time()
+        result: list[dict[str, Any]] = []
+        for p in self.list_cookie_sources():
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                cookies = normalize_cookies(raw) if isinstance(raw, list) else []
+                cf_exp = None
+                for c in cookies:
+                    if c.get("name") == "cf_clearance" and c.get("expires"):
+                        cf_exp = float(c["expires"])
+                        break
+                cf_expired = bool(cf_exp is not None and cf_exp > 0 and cf_exp < now)
+                result.append(
+                    {
+                        "name": p.name,
+                        "cookie_count": len(cookies),
+                        "updated_at": int(p.stat().st_mtime),
+                        "persistent": str(p.parent.resolve()) == str(persistent_cookie_dir.resolve()),
+                        "needs_refresh": cf_expired,
+                    }
+                )
+            except Exception:
+                result.append(
+                    {
+                        "name": p.name,
+                        "cookie_count": 0,
+                        "updated_at": int(p.stat().st_mtime) if p.exists() else 0,
+                        "persistent": False,
+                        "needs_refresh": True,
+                    }
+                )
+        return result
 
     def pick_next_server_cookies(self) -> tuple[str, list[dict[str, Any]]]:
         sources = self.list_cookie_sources()
@@ -1417,6 +1470,7 @@ async def api_admin_get_config(request: Request):
     return {
         "ok": True,
         "settings": public_settings,
+        "cookie_accounts": engine.describe_cookie_sources(),
         "users": [dict(r) for r in users_rows],
         "bank_logs": [dict(r) for r in logs_rows],
     }
@@ -1519,6 +1573,216 @@ async def api_add_cookie_to_pool(req: CookiePoolUploadRequest, request: Request)
     }
 
 
+@app.delete("/api/cookie-pool/{filename}")
+async def api_delete_cookie_from_pool(filename: str, request: Request):
+    user = get_current_user(request)
+    if not user["is_admin"]:
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền xóa tài khoản Studocu.")
+    verify_csrf(request, user)
+
+    safe_name = Path(filename).name
+    if not safe_name.endswith(".json"):
+        raise HTTPException(status_code=400, detail="Tên tệp không hợp lệ.")
+
+    deleted = False
+    for folder in (persistent_cookie_dir, COOKIES_POOL_DIR):
+        p = folder / safe_name
+        if p.exists():
+            p.unlink(missing_ok=True)
+            deleted = True
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản cần xóa.")
+    return {"ok": True, "total_pool_accounts": len(engine.list_cookie_sources())}
+
+
+_BLOCKED_TRACKER_DOMAINS = (
+    "googletagmanager.com",
+    "google-analytics.com",
+    "doubleclick.net",
+    "googlesyndication.com",
+    "adservice.google.com",
+    "connect.facebook.net",
+    "facebook.com/tr",
+    "hotjar.com",
+    "intercom.io",
+    "clarity.ms",
+    "analytics.tiktok.com",
+    "sentry.io",
+    "cdn.cookielaw.org",
+    "onetrust.com",
+    "criteo.com",
+    "taboola.com",
+    "outbrain.com",
+)
+
+FAST_SCROLL_AND_CAPTURE_JS = """
+async () => {
+    const selectors = '#page-container > div[data-page-index], #page-container .pf';
+    const hasWrappers = document.querySelectorAll('#page-container > div[data-page-index]').length > 0;
+    const nodes = Array.from(
+        document.querySelectorAll(hasWrappers ? '#page-container > div[data-page-index]' : '#page-container .pf')
+    );
+    const total = nodes.length;
+    const captured = [];
+    // Giữ thời gian cuộn tối đa ~14 giây ngay cả với tài liệu dài 80-100 trang
+    const delayMs = total > 45 ? 90 : (total > 20 ? 140 : 200);
+    for (let i = 0; i < total; i++) {
+        const el = nodes[i];
+        try {
+            el.scrollIntoView({ behavior: 'instant', block: 'center' });
+        } catch (e) {}
+        await new Promise(r => setTimeout(r, delayMs));
+        const pf = el.classList.contains('pf') ? el : el.querySelector('.pf');
+        if (pf && pf.outerHTML) {
+            captured.push(pf.outerHTML);
+        }
+    }
+    window.scrollTo(0, 0);
+    return captured;
+}
+"""
+
+
+async def _render_single_attempt(
+    req: PreviewRequest,
+    cookie_list: list[dict[str, Any]],
+    cookie_source_name: str,
+    doc_id: str,
+    pdf_path: Path,
+    docx_path: Path,
+    meta_path: Path,
+    attempt: int,
+) -> dict[str, Any]:
+    context: BrowserContext | None = None
+    try:
+        browser = await engine.ensure_browser()
+        context = await browser.new_context(
+            viewport={"width": 1440, "height": 1080},
+        )
+        await context.add_init_script(
+            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
+        )
+
+        # Chặn các nguồn quảng cáo & theo dõi bên thứ 3 để trang tài liệu mở nhanh gấp nhiều lần
+        async def _route_filter(route):
+            req_url = route.request.url.lower()
+            if any(dom in req_url for dom in _BLOCKED_TRACKER_DOMAINS):
+                await route.abort()
+            else:
+                await route.continue_()
+
+        await context.route("**/*", _route_filter)
+
+        if cookie_list:
+            await context.add_cookies(cookie_list)
+
+        page = await context.new_page()
+        logger.info("[Lần thử %d] Đang tải tài liệu: %s (nguồn=%s)", attempt, req.url, cookie_source_name)
+        await page.goto(req.url.strip(), wait_until="domcontentloaded", timeout=28000)
+
+        page_title = (await page.title()) or ""
+        lower_title = page_title.lower()
+        if any(
+            kw in lower_title
+            for kw in (
+                "access blocked",
+                "just a moment",
+                "attention required",
+                "verify you are human",
+                "checking your browser",
+                "403 forbidden",
+            )
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Phiên kết nối Studocu đã hết hạn hoặc đang bị tạm giới hạn (Ví của bạn KHÔNG bị trừ tiền). "
+                    "Quản trị viên vui lòng vào mục Quản lý để cập nhật lại tài khoản Studocu mới nhất."
+                ),
+            )
+
+        await page.wait_for_selector("div[data-page-index], .pf, #page-container", timeout=20000)
+
+        # Cuộn nạp nhanh toàn bộ trang ngay trong trình duyệt (không bị treo 30s/trang)
+        captured_pf_html = await page.evaluate(FAST_SCROLL_AND_CAPTURE_JS)
+
+        try:
+            await page.wait_for_load_state("networkidle", timeout=4000)
+        except Exception:
+            pass
+
+        info = await page.evaluate(INSPECT_AND_CLEAN_JS, captured_pf_html)
+        if info["pages"] == 0:
+            raise HTTPException(
+                status_code=422,
+                detail="Không tìm thấy nội dung tài liệu trên đường dẫn này. Vui lòng kiểm tra lại đường dẫn.",
+            )
+
+        # Ưu tiên xuất bản PDF gốc trước (chỉ mất ~1-2 giây, rõ nét 100% vector)
+        await page.emulate_media(media="print")
+        cdp = await context.new_cdp_session(page)
+        pdf_res = await cdp.send(
+            "Page.printToPDF",
+            {
+                "printBackground": True,
+                "preferCSSPageSize": True,
+                "marginTop": 0,
+                "marginBottom": 0,
+                "marginLeft": 0,
+                "marginRight": 0,
+            },
+        )
+        pdf_path.write_bytes(base64.b64decode(pdf_res["data"]))
+
+        # Xuất bản Word (.docx) với giới hạn thời gian chụp ảnh chặt chẽ để tài liệu dài không bao giờ bị treo
+        page_screenshots: list[bytes] = []
+        await page.emulate_media(media="screen")
+        clean_pages = page.locator("#studocu-clean-print-root .pf")
+        clean_count = await clean_pages.count()
+        shot_deadline = time.monotonic() + 10.0
+        max_shot_pages = min(clean_count, 25)
+        for idx in range(max_shot_pages):
+            if time.monotonic() > shot_deadline:
+                break
+            try:
+                shot = await clean_pages.nth(idx).screenshot(type="jpeg", quality=82, timeout=2000)
+                page_screenshots.append(shot)
+            except Exception:
+                page_screenshots.append(b"")
+
+        build_docx_from_pages(
+            title=info["title"],
+            page_texts=info["page_texts"],
+            page_screenshots=page_screenshots,
+            out_docx_path=docx_path,
+        )
+
+        safe_filename = re.sub(r'[\\/*?:"<>|]', "_", info["title"])[:80].strip() or doc_id
+        meta = {
+            "doc_id": doc_id,
+            "title": info["title"],
+            "safe_filename": safe_filename,
+            "detected_format": info["detected_format"],
+            "pages": info["pages"],
+            "blurred": info["blurred"],
+            "cookie_source": cookie_source_name,
+            "cache": "MISS",
+            "preview_pdf_url": f"/api/file/{doc_id}?fmt=pdf&inline=1",
+            "download_auto_url": f"/api/file/{doc_id}?fmt=auto",
+            "download_pdf_url": f"/api/file/{doc_id}?fmt=pdf",
+            "download_docx_url": f"/api/file/{doc_id}?fmt=docx",
+        }
+        meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        engine.total_exported += 1
+        return meta
+    finally:
+        if context:
+            try:
+                await asyncio.wait_for(context.close(), timeout=4)
+            except Exception:
+                pass
+
+
 async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any]:
     cookie_source_name = "none"
     cookie_list: list[dict[str, Any]] = []
@@ -1549,140 +1813,43 @@ async def render_or_fetch_studocu_document(req: PreviewRequest) -> dict[str, Any
         return meta
 
     async with engine._semaphore:
-        last_error: Exception | None = None
+        last_error: str = "Hết thời gian chờ phản hồi từ Studocu."
         for attempt in range(1, 3):
-            context: BrowserContext | None = None
             try:
-                browser = await engine.ensure_browser()
-                context = await browser.new_context(
-                    viewport={"width": 1440, "height": 1080},
+                # Khóa trần tối đa 55 giây mỗi lần thử để không bao giờ bị treo xoay mãi
+                return await asyncio.wait_for(
+                    _render_single_attempt(
+                        req=req,
+                        cookie_list=cookie_list,
+                        cookie_source_name=cookie_source_name,
+                        doc_id=doc_id,
+                        pdf_path=pdf_path,
+                        docx_path=docx_path,
+                        meta_path=meta_path,
+                        attempt=attempt,
+                    ),
+                    timeout=55.0,
                 )
-                await context.add_init_script(
-                    "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
-                )
-                if cookie_list:
-                    await context.add_cookies(cookie_list)
-
-                page = await context.new_page()
-                logger.info("[Lần thử %d] Đang tải tài liệu: %s", attempt, req.url)
-                await page.goto(req.url.strip(), wait_until="domcontentloaded", timeout=60000)
-
-                page_title = await page.title()
-                if "Access Blocked" in page_title or "Just a moment" in page_title:
-                    raise RuntimeError(
-                        "Hệ thống Studocu đang tạm giới hạn truy cập. Quản trị viên vui lòng làm mới tài khoản kết nối Studocu."
-                    )
-
-                await page.wait_for_selector("div[data-page-index], .pf, #page-container", timeout=35000)
-
-                try:
-                    btn = page.locator("button#onetrust-accept-btn-handler")
-                    if await btn.is_visible(timeout=2000):
-                        await btn.click()
-                except Exception:
-                    pass
-
-                wrapper_mode = await page.locator("#page-container > div[data-page-index]").count()
-                if wrapper_mode > 0:
-                    page_wrappers = page.locator("#page-container > div[data-page-index]")
-                else:
-                    page_wrappers = page.locator("#page-container .pf")
-
-                total_pages = await page_wrappers.count()
-                captured_pf_html: list[str] = []
-                for idx in range(total_pages):
-                    item = page_wrappers.nth(idx)
-                    await item.scroll_into_view_if_needed()
-                    await page.wait_for_timeout(320)
-                    pf_html = await item.evaluate(
-                        """(el) => {
-                            const pf = el.classList.contains('pf') ? el : el.querySelector('.pf');
-                            return pf ? pf.outerHTML : '';
-                        }"""
-                    )
-                    if pf_html:
-                        captured_pf_html.append(pf_html)
-
-                try:
-                    await page.wait_for_load_state("networkidle", timeout=10000)
-                except Exception:
-                    pass
-
-                info = await page.evaluate(INSPECT_AND_CLEAN_JS, captured_pf_html)
-                if info["pages"] == 0:
-                    raise HTTPException(
-                        status_code=422,
-                        detail="Không tìm thấy nội dung tài liệu trên đường dẫn này. Vui lòng kiểm tra lại đường dẫn.",
-                    )
-
-                await page.emulate_media(media="screen")
-                clean_pages = page.locator("#studocu-clean-print-root .pf")
-                clean_count = await clean_pages.count()
-                page_screenshots: list[bytes] = []
-                for idx in range(clean_count):
-                    try:
-                        shot = await clean_pages.nth(idx).screenshot(type="jpeg", quality=90)
-                        page_screenshots.append(shot)
-                    except Exception:
-                        page_screenshots.append(b"")
-
-                build_docx_from_pages(
-                    title=info["title"],
-                    page_texts=info["page_texts"],
-                    page_screenshots=page_screenshots,
-                    out_docx_path=docx_path,
-                )
-
-                await page.emulate_media(media="print")
-                cdp = await context.new_cdp_session(page)
-                pdf_res = await cdp.send(
-                    "Page.printToPDF",
-                    {
-                        "printBackground": True,
-                        "preferCSSPageSize": True,
-                        "marginTop": 0,
-                        "marginBottom": 0,
-                        "marginLeft": 0,
-                        "marginRight": 0,
-                    },
-                )
-                pdf_path.write_bytes(base64.b64decode(pdf_res["data"]))
-
-                safe_filename = re.sub(r'[\\/*?:"<>|]', "_", info["title"])[:80].strip() or doc_id
-                meta = {
-                    "doc_id": doc_id,
-                    "title": info["title"],
-                    "safe_filename": safe_filename,
-                    "detected_format": info["detected_format"],
-                    "pages": info["pages"],
-                    "blurred": info["blurred"],
-                    "cookie_source": cookie_source_name,
-                    "cache": "MISS",
-                    "preview_pdf_url": f"/api/file/{doc_id}?fmt=pdf&inline=1",
-                    "download_auto_url": f"/api/file/{doc_id}?fmt=auto",
-                    "download_pdf_url": f"/api/file/{doc_id}?fmt=pdf",
-                    "download_docx_url": f"/api/file/{doc_id}?fmt=docx",
-                }
-                meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-                engine.total_exported += 1
-                return meta
-
             except HTTPException:
                 raise
+            except asyncio.TimeoutError:
+                last_error = "Trang Studocu phản hồi quá lâu hoặc phiên kết nối đã hết hạn."
+                logger.warning("Quá thời gian chờ 55s (lần %d) -> Tự khởi động lại trình duyệt", attempt)
+                await engine.force_restart_browser()
             except Exception as exc:
-                last_error = exc
+                last_error = str(exc)
                 logger.warning("Lỗi tải tài liệu (lần %d): %s", attempt, exc)
-                await asyncio.sleep(1.5)
-            finally:
-                if context:
-                    try:
-                        await context.close()
-                    except Exception:
-                        pass
+                if any(k in last_error.lower() for k in ("closed", "crash", "disconnected", "target")):
+                    await engine.force_restart_browser()
+                await asyncio.sleep(1.0)
 
         raise HTTPException(
-            status_code=500,
-            detail=f"Chưa thể tải tài liệu lúc này (Ví của bạn KHÔNG bị trừ tiền). Lý do: {last_error}",
+            status_code=504,
+            detail=(
+                "Không thể tải tài liệu lúc này (Ví của bạn KHÔNG bị trừ tiền). "
+                "Nguyên nhân thường do phiên đăng nhập Studocu đã hết hạn sau thời gian dài hoặc tài liệu đang bị giới hạn truy cập. "
+                f"Chi tiết: {last_error}"
+            ),
         )
 
 
